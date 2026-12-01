@@ -60,6 +60,18 @@
 ## Quiz generators
 - `timesQ`, `pathsQ`, `aggQ`, `topQ`, `rankQ`, `joinQ`, `toneErrorQ` build fresh small tables and compute every answer with the same functions `realCheck` validates. A sweep of 300 seeds × 3 difficulties per generator (scratch `check.mjs`) found no misconception equal to its answer (the generators also drop any that would be).
 
+## Mock exam (`exam.yaml`)
+- The BDCC final mixes notebook-style coding problems with multiple choice and short answer, and the browser cannot run PySpark. So the mock exam is "predict what Spark returns", worked by hand, plus MCQ and identification items. It has no `coding` section.
+- One generator, `examQ`, makes one draw per attempt: 12 EDGAR-style requests (`examLogs`) and a small mentions/events pair (`examNews`); `storyKey` hashes them. Every answer comes from the engine functions that `realCheck` validates against the real runs (dayPartCounts, groupAgg, tiesAtTop, joinMentions, sourceStats, leftFilter). The draw guarantees:
+  - a tie at the top in the asked day part;
+  - local and UTC counts that differ;
+  - a NULL cik in that part;
+  - a non-PHL event;
+  - an article on two rows;
+  - an unmatched mention for the left-join filter.
+- The MCQ/identification items (HAVING vs WHERE, AMBIGUOUS_REFERENCE, rank/dense_rank/left_semi/max_by) rely only on the recorded real runs (`s.where_agg`, `s.having`, `g.ambig`, `e.ranks`, `g.semi`, `e.maxby`).
+- Checked: 2,000 seeds, worst draw 12.7 ms; one full attempt on the built app scored 40/40 with answers worked by hand.
+
 ## Skill map
 - day-part-buckets: concepts 1–2; scene day-parts; section day-part-column.
 - extract-fields: 3; scene ids-from-paths; section extract-ids.

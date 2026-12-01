@@ -1105,3 +1105,199 @@ templates:
     explanation: |
       [[rank-function|rank]] keeps every tied winner; [[row-number]] keeps exactly one, decided by the
       [[tie-break]].
+
+  # =================================================================== mock exam (one examQ draw per attempt)
+  - id: exam-dayparts
+    type: case
+    skills: [day-part-buckets, group-agg]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: day-part-column }
+    prompt: |
+      `logs` ({=nLogs} requests, all in March 2025; `time` is local time with its UTC offset, read as a string):
+
+      {=logMd}
+
+      Day parts by **local** hour: morning 6–11, afternoon 12–17, evening 18–21, night otherwise. The cik is
+      `regexp_extract(uri_path, r'^/Archives/edgar/data/(\d+)/', 1)`, with `''` replaced by NULL.
+    parts:
+      - type: numeric
+        prompt: 'With `hour = F.substring(''time'', 12, 2).cast(''int'')`, how many requests does `groupBy(''day_part'').count()` give for the **{=target}**?'
+        answer: { var: localCount, tol: 0 }
+        hints:
+          - 'The local hour is the two digits after the date.'
+        explanation: '{=localCount} requests have a local hour in the {=target}.'
+      - type: numeric
+        prompt: 'A classmate used `hour = F.hour(F.to_timestamp(''time''))` in a UTC session instead. What count does their query print for the **{=target}**?'
+        answer: { var: utcCount, tol: 0 }
+        hints:
+          - 'Add 5 to a `-05:00` hour and 4 to a `-04:00` hour, wrapping past midnight, then apply the same rules.'
+        explanation: 'With UTC hours, {=utcCount} requests land in the {=target}, instead of {=localCount}.'
+      - type: numeric
+        prompt: 'What does `F.countDistinct(''cik'')` give for the **{=target}** (local hours)?'
+        answer: { var: ciks, tol: 0 }
+        hints:
+          - '`/cgi-bin/` pages have no cik (NULL); repeated ciks count once.'
+        explanation: 'The {=target} has {=rowsInPart} requests, {=withCik} with a cik, and {=ciks} different ciks.'
+    hints:
+      - Write the local hour and the day part next to every row first.
+    explanation: |
+      Local hours put {=localCount} requests in the {=target}; UTC hours would put {=utcCount} there. The part has
+      {=ciks} different non-NULL ciks.
+
+  - id: exam-top
+    type: case
+    skills: [top-per-group, rank-ties]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: top-cik-window }
+    prompt: |
+      Same `logs`:
+
+      {=logMd}
+
+      The pipeline: day part from the **local** hour (morning 6–11, afternoon 12–17, evening 18–21, night
+      otherwise), cik by `regexp_extract`, `replace('', None)`, `dropna(subset=['cik'])`,
+      `groupBy('day_part', 'cik').count()`, then a window `Window.partitionBy('day_part')`.
+    parts:
+      - type: numeric
+        prompt: 'With `F.row_number()` over `orderBy(F.desc(''count''), ''cik'')`, which cik has `rn = 1` in the **{=target}**?'
+        answer: { var: top, tol: 0.5 }
+        hints:
+          - 'Count each cik inside the {=target} only; break a tie by the smaller cik.'
+        explanation: '{=tied} tie at {=topCount} requests; the smallest, {=top}, gets row number 1.'
+      - type: numeric
+        prompt: 'With `F.rank()` over `orderBy(F.desc(''count''))` and `filter(''rank = 1'')` instead, how many rows does the **{=target}** keep?'
+        answer: { var: nTied, tol: 0 }
+        hints:
+          - 'rank gives every tied row the same number.'
+        explanation: 'Every cik tied at the top ({=tied}) gets rank 1: {=nTied} rows.'
+    hints:
+      - 'Make the (day_part, cik) counts for the {=target} first.'
+    explanation: |
+      The {=target}'s counts:
+
+      {=countsMd}
+
+      `row_number` with the cik tie-break keeps {=top}; `rank` keeps all {=nTied} tied ciks.
+
+  - id: exam-joins
+    type: case
+    skills: [join-types, join-pitfalls]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: join-count-articles }
+    prompt: |
+      **events**
+
+      {=evMd}
+
+      **mentions** (one row each time an article mentions an event)
+
+      {=mnMd}
+
+      `phl = events.filter((F.col('Actor1Code') == 'PHL') | (F.col('Actor2Code') == 'PHL'))` and
+      `joined = mentions.join(phl, 'GlobalEventID')`.
+    parts:
+      - type: numeric
+        prompt: 'What does `joined.count()` print?'
+        answer: { var: inner, tol: 0 }
+        hints:
+          - 'List the PHL event ids, then count the mentions that point at one of them.'
+        explanation: 'PHL events: {=phlIds}. {=inner} of the {=total} mentions point at one of them.'
+      - type: numeric
+        prompt: 'In `joined`, what does `F.countDistinct(''MentionIdentifier'')` give for **{=source}**?'
+        answer: { var: sArticles, tol: 0 }
+        hints:
+          - 'Count different article addresses, not rows.'
+        explanation: '{=source} has {=sMentions} joined rows but {=sArticles} different articles.'
+      - type: numeric
+        prompt: 'Average `MentionDocTone` per article first, then average those per source. What is **{=source}**''s result? (2 decimal places)'
+        answer: { var: tone, tol: 0.01 }
+        hints:
+          - 'Use each article''s tone once.'
+        explanation: 'Article tones {=sTones}: their mean is {=tone|2}. Averaging the joined rows would give {=naive|2}.'
+      - type: numeric
+        prompt: '`left = mentions.join(events, ''GlobalEventID'', ''left'')`. What does `left.filter(F.col(''EventRootCode'') != ''{=filterCode}'').count()` print?'
+        answer: { var: leftAfter, tol: 0 }
+        hints:
+          - 'A mention of an event that is not in `events` gets EventRootCode NULL, and NULL != anything is not true.'
+        explanation: 'The left join has {=leftBefore} rows, {=nullRows} with NULL; dropping code {=filterCode} and the NULL rows leaves {=leftAfter}.'
+    hints:
+      - Mark each mention with its event's actors and root code first.
+    explanation: |
+      Inner join: {=inner} rows. {=source}: {=sArticles} articles, average tone {=tone|2}. Left join then filter:
+      {=leftAfter} rows, because the unmatched rows fail the filter.
+
+  - id: exam-having
+    type: mcq
+    skills: [sql-queries]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    lessonRef: { tab: intuition, id: in-sql }
+    prompt: |
+      **mentions**
+
+      {=mnMd}
+
+      Which query returns the sources with **at least {=minArt}** different articles (over all mentions)?
+    options:
+      - '`SELECT MentionSourceName, COUNT(DISTINCT MentionIdentifier) AS articles FROM mentions GROUP BY MentionSourceName HAVING COUNT(DISTINCT MentionIdentifier) >= 2`'
+      - '`SELECT MentionSourceName, COUNT(DISTINCT MentionIdentifier) AS articles FROM mentions WHERE COUNT(DISTINCT MentionIdentifier) >= 2 GROUP BY MentionSourceName`'
+      - '`SELECT MentionSourceName, COUNT(*) AS articles FROM mentions GROUP BY MentionSourceName HAVING COUNT(*) >= 2`'
+      - '`SELECT MentionSourceName, COUNT(DISTINCT MentionIdentifier) AS articles FROM mentions GROUP BY MentionSourceName WHERE articles >= 2`'
+    answer: 0
+    optionFeedback:
+      '1': 'An aggregate in WHERE fails with INVALID_WHERE_CONDITION: WHERE runs before the groups exist.'
+      '2': 'COUNT(*) counts mention rows; an article that mentions two events would count twice.'
+      '3': 'WHERE cannot follow GROUP BY; that is a syntax error.'
+    explanation: |
+      Group filters with an aggregate go in [[having|HAVING]]; count articles with COUNT(DISTINCT ...). Here that
+      keeps {=havingKept} sources.
+
+  - id: exam-ident
+    type: code-fill
+    skills: [rank-ties, join-types]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    lang: text
+    lessonRef: { tab: intuition, id: ties }
+    prompt: 'Name the function or join type (one word each, as written in PySpark).'
+    code: |
+      Numbers the rows of each window 1, 1, 3 when the first two tie: __BLANK_1__
+      Numbers them 1, 1, 2 instead: __BLANK_2__
+      The join type that keeps only matching left rows and none of the right columns: how='__BLANK_3__'
+      The aggregation that returns the value of one column from the row where another is largest: F.__BLANK_4__
+    blanks:
+      '1': { accept: ['rank', 'rank()', 'F.rank'], hint: 'r…' }
+      '2': { accept: ['dense_rank', 'dense_rank()', 'F.dense_rank'], hint: 'd…' }
+      '3': { accept: ['left_semi', 'leftsemi', 'semi'], hint: 'l…' }
+      '4': { accept: ['max_by'], hint: 'm…' }
+    explanation: '[[rank-function|rank]] skips after ties, [[dense-rank]] does not; `left_semi` only filters; [[max-by]] picks from the top row.'
+
+  - id: exam-ambiguous
+    type: mcq
+    skills: [join-pitfalls]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    lessonRef: { tab: intuition, id: join-traps }
+    prompt: |
+      `both = mentions.join(events, mentions.GlobalEventID == events.GlobalEventID)`, then
+      `both.select('GlobalEventID', 'EventRootCode').show()`. What happens?
+    options:
+      - 'AMBIGUOUS_REFERENCE: two columns are called GlobalEventID'
+      - 'It shows the mentions'' GlobalEventID and the code'
+      - 'It shows both GlobalEventID columns and the code'
+      - 'UNRESOLVED_COLUMN: GlobalEventID was dropped by the join'
+    answer: 0
+    optionFeedback:
+      '1': 'Spark does not guess which of the two you mean.'
+      '2': 'A select by a shared name is refused, not expanded.'
+      '3': 'A join written as a condition keeps both key columns; nothing is dropped.'
+    explanation: 'Join on the name, `mentions.join(events, ''GlobalEventID'')`, or select `mentions.GlobalEventID`. See [[ambiguous-reference]].'

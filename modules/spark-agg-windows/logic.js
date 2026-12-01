@@ -1240,6 +1240,101 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // 10. MOCK EXAM: one draw of logs + mentions/events per attempt; every exam template uses examQ.
+  // ==========================================================================================
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16);
+  }
+  // The two parts are drawn one after the other, each redrawn on its own until it has the features the items need.
+  function examData(rng) {
+    const L = examLogs(rng);
+    const N = examNews(rng);
+    return { ...L, ...N };
+  }
+  function examLogs(rng) {
+    for (let tries = 0; tries < 5000; tries++) {
+      // 12 March requests (local time + offset), some /cgi-bin/ pages and a folder path
+      const rows = Array.from({ length: 12 }, () => {
+        const kind = rng.bool(0.2) ? 'cgi' : rng.bool(0.1) ? 'dir' : 'file';
+        return ['198.51.100.7', drawTime(rng, rng.int(0, 23)), drawPath(rng, kind), 1000 * rng.int(1, 9)];
+      });
+      const logs = logTable(rows);
+      const local = dayPartCounts({ logs });
+      const utc = dayPartCounts({ logs, mode: 'utc' });
+      const ties = tiesAtTop({ logs }).rows.filter((r) => r.tied.length >= 2 && r.n >= 2);
+      if (!ties.length) continue;
+      const t = ties[0];
+      const target = t.part;
+      if (local[target] === utc[target]) continue;
+      const g = groupAgg({ logs }).by[target];
+      if (!g || g.ciks < 2 || g.ciks === g.requests || g.withCik === g.requests) continue;
+      const highestTied = t.tied[t.tied.length - 1];
+      return { rows, logs, local, utc, target, t, g, highestTied };
+    }
+    throw new Error('examLogs: no draw');
+  }
+  function examNews(rng) {
+    for (let tries = 0; tries < 5000; tries++) {
+      // mentions/events (same shape as the lesson's tables)
+      const { events, mentions } = joinData(rng, 2);
+      const inner = joinMentions({ mentions, events }).count;
+      const total = objs(mentions).length;
+      const ph = actorEvents({ events });
+      if (inner === total || inner === ph.count || inner < 3) continue;
+      if (ph.count === objs(events).length) continue; // keep a non-PHL event, so the filter matters
+      const st = sourceStats({ mentions, events });
+      const s = st.list.find((x) => x.mentions > x.articles && x.articles >= 2 && Math.abs(x.naive - x.tone) > 0.05);
+      if (!s) continue;
+      const filterCode = pick1(rng, ROOTS);
+      const lf = leftFilter({ mentions, events, code: filterCode });
+      if (lf.nullRows === 0 || lf.after === lf.naiveAfter || lf.after === lf.before) continue;
+      const minArt = 2;
+      const allSources = uniq(objs(mentions).map((m) => m.MentionSourceName));
+      const havingKept = allSources.filter((src) => uniq(objs(mentions).filter((m) => m.MentionSourceName === src).map((m) => m.MentionIdentifier)).length >= minArt).length;
+      return { events, mentions, inner, total, ph, s, filterCode, lf, minArt, havingKept };
+    }
+    throw new Error('examNews: no draw');
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const logMd = mdTable(['row', 'time', 'uri_path', 'size'], d.rows.map((r, i) => [i + 1, r[1], '`' + r[2] + '`', r[3]]));
+    const evMd = mdTable(['GlobalEventID', 'Actor1Code', 'Actor2Code', 'EventRootCode'], d.events.rows);
+    const mnMd = mdTable(['GlobalEventID', 'MentionSourceName', 'MentionIdentifier', 'MentionDocTone'], d.mentions.rows);
+    const partCounts = valueCounts({ logs: d.logs, dropNull: false }).list.filter((c) => c.part === d.target);
+    const vars = {
+      storyKey: fnv(JSON.stringify(d.rows) + JSON.stringify(d.mentions.rows) + JSON.stringify(d.events.rows)),
+      logMd, evMd, mnMd, target: d.target, nLogs: d.rows.length,
+      localCount: d.local[d.target], utcCount: d.utc[d.target], ciks: d.g.ciks, rowsInPart: d.g.requests, withCik: d.g.withCik,
+      countsMd: mdTable(['day_part', 'cik', 'count'], partCounts.map((c) => [c.part, c.value, c.count])),
+      top: +d.t.lowest, highestTied: +d.highestTied, topCount: d.t.n, tied: d.t.tied.join(', '), nTied: d.t.tied.length,
+      inner: d.inner, total: d.total, phlCount: d.ph.count, phlIds: d.ph.ids.join(', '),
+      source: d.s.source, sMentions: d.s.mentions, sArticles: d.s.articles, tone: d.s.tone, naive: d.s.naive, sTones: d.s.tones.join(', '),
+      filterCode: d.filterCode, leftBefore: d.lf.before, leftAfter: d.lf.after, leftNaive: d.lf.naiveAfter, nullRows: d.lf.nullRows,
+      minArt: d.minArt, havingKept: d.havingKept,
+    };
+    return {
+      vars,
+      misconceptions: distinctMis(vars, [
+        { var: 'utcCount', for: 'localCount', feedback: 'That uses the UTC hour. Day parts follow the **local** hour written in the text.' },
+        { var: 'nLogs', for: 'localCount', feedback: 'That counts every request. Only the ones whose local hour falls in this day part.' },
+        { var: 'localCount', for: 'utcCount', feedback: 'That is the local-hour count. `hour(to_timestamp(time))` first adds the offset (4 or 5 hours).' },
+        { var: 'rowsInPart', for: 'ciks', feedback: 'That counts requests. countDistinct counts each different non-NULL cik once.' },
+        { var: 'withCik', for: 'ciks', feedback: 'That is `count(\'cik\')`: repeats are counted. countDistinct counts each cik once.' },
+        { var: 'highestTied', for: 'top', feedback: 'The tie-break sorts cik **ascending**, so the smallest tied cik gets row number 1.' },
+        { var: 'topCount', for: 'nTied', feedback: 'That is the top count. The question asks how many rows share rank 1.' },
+        { var: 'total', for: 'inner', feedback: 'That is every mention. An inner join keeps only mentions of PHL events.' },
+        { var: 'phlCount', for: 'inner', feedback: 'That counts PHL events. The join has one row per matching mention.' },
+        { var: 'sMentions', for: 'sArticles', feedback: 'That counts rows. An article that mentions two PHL events has two rows.' },
+        { var: 'naive', for: 'tone', feedback: 'That averages joined rows, so an article on two rows counts twice. Average per article first.' },
+        { var: 'leftNaive', for: 'leftAfter', feedback: 'The unmatched row has EventRootCode NULL; `NULL != code` is not true, so it is dropped too.' },
+        { var: 'leftBefore', for: 'leftAfter', feedback: 'The filter removes the rows with that code, and the NULL rows.' },
+      ]),
+    };
+  }
+
   return {
     fns: {
       localHour: ({ time }) => ({ hour: localHour(time) }), utcHour: ({ time }) => ({ hour: utcHour(time) }),
@@ -1251,6 +1346,6 @@ export default function register(sdk) {
       logSheet, logWalk, pathSheet, pathWalk, aggSheet, aggWalk, rankSheet, rankWalk, joinSheet, joinWalk, tableView, sourceTable, keysSheet, idsView, sourceRows,
       dayPartTrace, extractTrace, aggTrace, windowTrace, rankTrace, joinTrace, keysTrace, sqlTrace,
     },
-    generators: { timesQ, pathsQ, aggQ, topQ, rankQ, joinQ, toneErrorQ },
+    generators: { timesQ, pathsQ, aggQ, topQ, rankQ, joinQ, toneErrorQ, examQ },
   };
 }

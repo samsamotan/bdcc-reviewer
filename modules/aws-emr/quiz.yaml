@@ -152,14 +152,14 @@ templates:
           2: The instance profile is about permissions, not capacity.
           3: Adding machines of the same type doesn't help if the zone has none.
         explanation: The subnet decides the zone; choose one in a zone that offers the [[instance-type]].
-      - prompt: Why does the lab tell you to select **all** subnets in the networking dropdown?
-        options: [EMR can then pick a zone that has the machines, It makes the cluster span every zone at once, It is required for SSH, It lowers the price]
+      - prompt: Under **Create a service role**, the lab ticks every subnet in a second subnet list. What does that list decide?
+        options: [Which network resources the new service role may work with, Which zone the cluster runs in, Which subnets can reach S3, Which subnets the key pair works in]
         answer: 0
         optionFeedback:
-          1: A uniform-instance-group cluster still runs in one zone; more subnets just give EMR more zones to choose from.
-          2: SSH needs a key pair and an open port, not extra subnets.
-          3: Prices don't change with the number of subnets offered.
-        explanation: With several [[subnet|subnets]] offered, EMR can launch in a zone that has capacity for the [[instance-type]].
+          1: The cluster's zone comes from the subnet in the Networking section, chosen earlier.
+          2: Reaching S3 isn't set by this list; it limits what the new role may touch.
+          3: Key pairs belong to the Region and are about logging in, not about subnets.
+        explanation: The console says it asks for "the VPC, subnet, and security groups that the service role can access". The cluster's own [[subnet]] was picked in Networking.
 
   # ================================================================== iam-roles
   - id: which-role-mcq

@@ -243,8 +243,8 @@ scenes:
           explain: Each zone offers its own list of instance types. The lab warns that us-east-1e has no m5.xlarge.
           optionFeedback:
             '1': Zones differ in which instance types they offer.
-            '2': Prices are per Region, not per zone; the problem is availability.
-            '3': With one subnet chosen, EMR has no other zone to use.
+            '2': On-Demand prices are set per Region; the problem is which machines the zone offers.
+            '3': EMR launches in the subnet you chose; it doesn't swap in another one for you.
       - say: The full table shows which zones offer m5.xlarge. Choose a subnet that works.
         set: { reveal: true }
         show: [pick, result]
@@ -254,7 +254,8 @@ scenes:
           when: 'sc.ok'
           hint: Any zone with a tick.
       - say: |
-          That is why the lab later selects **all** subnets in a dropdown: EMR can then pick a zone that has the machines.
+          The cluster runs in the one subnet you chose here. Later the form shows a second subnet list, under the service
+          role: that one says which network pieces the new role may work with, and the lab ticks them all.
       - say: |
           Last, a **key pair**: a public and private key for logging in to the primary node over SSH, as user `hadoop`.
           The cluster runs without one, but then you can't log in.

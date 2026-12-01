@@ -14,7 +14,7 @@
    - **Cluster size**: "Set cluster size manually", Core `m5.xlarge`, Instance(s) size 3, Spot unticked — slide 10
    - **Networking**: existing VPC and subnet via Browse; "If using the default instance type (m5.xlarge), make sure not to select a subnet that is in us-east-1e" — slide 11
    - **Key pair**: select an existing EC2 key pair — slide 12
-   - **IAM roles**: Amazon EMR service role → "Create a service role" (console text: "The service role is an IAM role that Amazon EMR assumes to provision resources and perform service-level actions with other AWS services") — slide 13; subnet dropdown → select everything — slide 14
+   - **IAM roles**: Amazon EMR service role → "Create a service role" (console text: "The service role is an IAM role that Amazon EMR assumes to provision resources and perform service-level actions with other AWS services") — slide 13; under "Create a service role", **Networking resources** ("Choose the VPC, subnet, and security groups that the service role can access") → subnet multi-select, select everything — slide 14. This list scopes the new service role; it is not the cluster's subnet, which is the single Subnet field of the Networking section (slide 11)
    - **EC2 instance profile for Amazon EMR** → "Create an instance profile" (console text: "The instance profile assigns a role to every EC2 instance in a cluster") → "All S3 buckets in this account with read and write access" — slides 15–16
    - Create cluster — slide 17
 2. Setting up EMR Studio (following the AWS "Set up an EMR Studio" page) — slide 19: choose an authentication mode; create the Studio service role; configure user permissions; (optional) security groups; create the Studio; assign users or groups.

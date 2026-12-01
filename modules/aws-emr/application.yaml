@@ -47,7 +47,7 @@ case:
         prompt: What do they change?
         type: mcq
         options:
-          - Choose a subnet in another zone (or select all subnets so EMR can pick)
+          - Choose a subnet in another Availability Zone
           - Choose another key pair
           - Create a new instance profile
           - Switch to the Custom application bundle

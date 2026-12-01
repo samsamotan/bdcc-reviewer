@@ -616,5 +616,6 @@ sections:
       - 'Thinking a stopped instance is free. The EBS volume (and any Elastic IP) is still billed.'
       - 'Reusing yesterday''s URL. The public DNS name changes on each start without an Elastic IP.'
       - 'Terminating to "pause". Terminate deletes the root volume with your installs and notebooks.'
+      - 'Expecting Jupyter to be running after a start. A stop shuts the operating system down, screen sessions included: start Jupyter in screen again.'
     examTip: 'Stop to pause (pay storage), terminate to end (pay nothing, keep nothing).'
     tryIt: [stopped-cost, lifecycle-mcq, stop-multi]

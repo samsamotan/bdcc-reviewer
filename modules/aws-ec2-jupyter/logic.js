@@ -3,7 +3,7 @@
 // what an hour costs, which file modes ssh accepts, which install step breaks what,
 // which inbound rule lets a connection in, where a browser request stops, and how an
 // instance moves between states. IP addresses are RFC 5737 documentation addresses
-// (192.0.2.x, 198.51.100.x, 203.0.113.x) and private 172.31.x.x placeholders, never real ones.
+// (192.0.2.x, 198.51.100.x, 203.0.113.x) and private-range placeholders (172.31.x.x, 10.20.x.x), never real ones.
 export default function register(sdk) {
   const { round } = sdk;
 
@@ -160,22 +160,31 @@ export default function register(sdk) {
     env: { at: 'pyspark', symptom: 'conda reports that the environment bdcc does not exist.' },
     java: { at: 'run', symptom: 'Installs all succeed; the first SparkSession fails because no Java runtime is found.' },
     spark: { at: 'run', symptom: 'SPARK_HOME points at a folder that does not exist, so starting Spark fails.' },
-    bashrc: { at: 'run', symptom: 'SPARK_HOME is never set, and spark-submit is "command not found" in the terminal.' },
-    source: { at: 'run', symptom: 'This shell still has no SPARK_HOME; it appears only after you log in again.' },
+    // conda-forge's pyspark brings its own copy of Spark, so a notebook still starts a SparkSession without SPARK_HOME;
+    // only the terminal (spark-submit, pyspark shell) notices.
+    bashrc: { at: 'terminal', symptom: 'SPARK_HOME is never set, so spark-submit is "command not found" in the terminal. Notebooks still work: conda\'s pyspark has its own Spark.' },
+    source: { at: 'terminal', symptom: 'This shell still has no SPARK_HOME, so spark-submit is not found until you log in again. Notebooks still work.' },
     pyspark: { at: 'run', symptom: 'import pyspark in the notebook fails: ModuleNotFoundError: No module named \'pyspark\'.' },
     collab: { at: null, symptom: 'Nothing fails; JupyterLab just has no real-time collaboration.' },
   };
+  // Which earlier steps each step needs. A step whose need is missing cannot work either.
+  const NEEDS = { repo: [], conda: ['repo'], env: ['conda'], java: [], spark: [], bashrc: [], source: [], pyspark: ['env'], collab: ['env'] };
   // roles: steps (Matrix rows = step ids, plus run)
   function installCheck({ skip = 'none' }) {
     const eff = SKIP_EFFECT[skip] || SKIP_EFFECT.none;
-    const skipIdx = INSTALL.findIndex((s) => s.id === skip);
-    const atIdx = eff.at === 'run' ? INSTALL.length : (eff.at ? INSTALL.findIndex((s) => s.id === eff.at) : -1);
-    const status = INSTALL.map((s, i) => {
-      if (i === skipIdx) return 'skipped';
-      if (atIdx >= 0 && i === atIdx) return 'fails';
-      return 'ok';
+    const present = {};
+    let firstSeen = false;
+    const status = INSTALL.map((s) => {
+      if (s.id === skip) { present[s.id] = false; return 'skipped'; }
+      const ok = NEEDS[s.id].every((d) => present[d]);
+      present[s.id] = ok;
+      if (ok) return 'ok';
+      if (!firstSeen) { firstSeen = true; return 'fails'; }
+      return 'blocked';
     });
-    const runStatus = eff.at === 'run' ? 'fails' : (atIdx >= 0 ? 'blocked' : 'ok');
+    // The notebook needs bdcc with pyspark, and Java; a SPARK_HOME that points at a missing Spark folder also breaks it.
+    const runOk = present.env && present.pyspark && present.java && !(present.bashrc && !present.spark);
+    const runStatus = runOk ? 'ok' : (eff.at === 'run' ? 'fails' : 'blocked');
     const mark = (st) => (st === 'ok' ? OK : st === 'skipped' ? tx('skipped') : st === 'fails' ? NO : tx('blocked'));
     const matrix = {
       rows: INSTALL.map((s) => s.id).concat(['run']),
@@ -183,11 +192,11 @@ export default function register(sdk) {
       values: INSTALL.map((s, i) => [tx(s.what), mark(status[i])]).concat([[tx('start a SparkSession in a notebook'), mark(runStatus)]]),
     };
     const trace = INSTALL.map((s, i) => ({
-      label: (status[i] === 'skipped' ? 'Skipped: ' : status[i] === 'fails' ? 'Fails here: ' : 'Step: ') + s.what + '.',
+      label: ({ skipped: 'Skipped: ', fails: 'Fails here: ', blocked: 'Cannot run either: ' }[status[i]] || 'Step: ') + s.what + '.',
       code: s.id, math: s.id, vars: { step: s.id, status: status[i] },
       ops: (i === 0 ? [clear('steps')] : []).concat([hl('steps', 'row:' + s.id, status[i] === 'ok' ? 'good' : status[i] === 'skipped' ? 'warn' : 'bad')]),
     }));
-    const failAt = atIdx >= 0 ? (eff.at === 'run' ? 'run' : eff.at) : null;
+    const failAt = eff.at;
     return { skip, failAt, firstFailure: failAt || 'none', symptom: eff.symptom, breaks: failAt !== null, status, runStatus, matrix, steps: INSTALL.length, trace };
   }
 
@@ -451,9 +460,9 @@ export default function register(sdk) {
     for (const a of actions) {
       let via = '';
       let error = null;
-      if (state === 'terminated') { error = 'a terminated instance cannot be ' + (a === 'stop' ? 'stopped' : a + 'ed'); errors++; }
+      if (state === 'terminated') { error = 'a terminated instance cannot be ' + ({ stop: 'stopped', start: 'started', reboot: 'rebooted', terminate: 'terminated' }[a] || 'changed'); errors++; }
       else if (a === 'stop') { if (state !== 'running') { error = 'already stopped'; errors++; } else { via = 'stopping'; state = 'stopped'; pub = null; } }
-      else if (a === 'start') { if (state !== 'stopped') { error = 'already running'; errors++; } else { via = 'pending'; state = 'running'; pubN = Math.min(pubN + 1, pubs.length - 1); pub = pubs[pubN]; } }
+      else if (a === 'start') { if (state !== 'stopped') { error = 'already running'; errors++; } else { via = 'pending'; state = 'running'; pubN += 1; pub = pubN < pubs.length ? pubs[pubN] : '192.0.2.' + Math.min(10 + 37 * pubN, 254); } }
       else if (a === 'reboot') { if (state !== 'running') { error = 'only a running instance reboots'; errors++; } else { via = 'rebooting'; } }
       else if (a === 'terminate') { via = 'shutting-down'; state = 'terminated'; pub = null; ebs = false; }
       rows.push({ action: a, via, state, pub, ebs, error });
@@ -550,11 +559,13 @@ export default function register(sdk) {
       const b = budgetHours({ budget, rate, storageGiB, storageRate: 0.08, ipv4Rate: 0.005 });
       if (b.left <= 2) continue;
       if (Math.abs(b.wrongNoStorage - b.hours) < 2 || Math.abs(b.wrongNoIp - b.hours) < 2) continue;
+      if (Math.abs((b.hours % 1) - 0.5) < 0.05) continue; // no near-ties when rounding to a whole hour
       return { vars: { budget, rate, storageGiB, storageRate: 0.08, ipv4Rate: 0.005, storage: b.storage, left: b.left, perHour: b.perHour,
-        hours: b.hours, wrongNoStorage: b.wrongNoStorage, wrongNoIp: b.wrongNoIp },
+        hours: b.hours, roundedHours: Math.round(b.hours),
+        wrongNoStorage: Math.round(b.wrongNoStorage), wrongNoIp: Math.round(b.wrongNoIp) },
         misconceptions: [
-          { var: 'wrongNoStorage', for: 'hours', feedback: 'Pay for the month\'s storage first: it is billed even while the instance is stopped.' },
-          { var: 'wrongNoIp', for: 'hours', feedback: 'Each running hour also pays for the public IPv4 address: divide by rate + IPv4 rate.' },
+          { var: 'wrongNoStorage', for: 'roundedHours', feedback: 'Pay for the month\'s storage first: it is billed even while the instance is stopped.' },
+          { var: 'wrongNoIp', for: 'roundedHours', feedback: 'Each running hour also pays for the public IPv4 address: divide by rate + IPv4 rate.' },
         ] };
     }
   }
@@ -577,7 +588,8 @@ export default function register(sdk) {
   }
   function cidrQ({ rng }) {
     const prefix = rng.pick([20, 22, 24, 26, 28, 30, 32]);
-    const base = prefix >= 24 ? '203.0.113.0' : '198.51.96.0';
+    // /24 and longer: inside the 203.0.113.0/24 documentation block; shorter prefixes use private 10.x space.
+    const base = prefix >= 24 ? '203.0.113.0' : '10.20.0.0';
     const c = cidrInfo({ cidr: base + '/' + prefix });
     return { vars: { cidr: base + '/' + prefix, prefix, size: c.size, hostBits: c.hostBits, wrongPow: c.wrongPow, wrongSub: c.wrongSub },
       misconceptions: [
@@ -648,7 +660,8 @@ export default function register(sdk) {
     return { vars: { rate: d.rate, runHours: d.runHours, storageGiB: d.storageGiB, steps, wrong, fixVal, kind,
       rightCompute: c.compute, rightStorage: c.storage, rightIpv4: c.ipv4, rightTotal: c.total } };
   }
-  // Request-path diagnosis: draw a fault, report the symptom; answer = the hop that failed (index into HOPS options).
+  // Request-path diagnosis: draw a fault; answer = outcomeIdx, the index into symptom-mcq's options
+  // (0 page loads, 1 time-out, 2 refused, 3 protocol error).
   const FAULTS = ['stopped', 'no-rule', 'localhost', 'http', 'no-session'];
   function faultQ({ rng }) {
     const fault = rng.pick(FAULTS);
@@ -662,7 +675,7 @@ export default function register(sdk) {
       http: 'The URL says `http://`, but Jupyter was started with a certificate and expects `https://`.',
       'no-session': 'The Spark UI exists only while a SparkSession is running, and none is.',
     }[fault];
-    return { answer: s.outcomeIdx === 0 ? 0 : s.outcomeIdx,
+    return { answer: s.outcomeIdx,
       vars: { fault, url: s.shownUrl, outcome: s.outcome, outcomeIdx: s.outcomeIdx, outcomeWord, failAt: s.failAt, symptom: s.symptom, why } };
   }
 

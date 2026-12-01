@@ -120,9 +120,9 @@ case:
     - id: monday
       title: The Monday URL
       say: |
-        On Friday they stopped the instance. On Monday Ben starts it and opens his bookmark,
-        `https://<Friday's public DNS>:8888`. The page spins for a long time, then fails. Jupyter is running in screen,
-        with `--ip 0.0.0.0`, and the rules are unchanged.
+        On Friday they stopped the instance, which ended every program on it, screen and Jupyter included. On Monday Ben
+        starts it, logs in with Instance Connect, and starts Jupyter again in screen with `--ip 0.0.0.0`. Then he opens his
+        bookmark, `https://<Friday's public DNS>:8888`. The page spins for a long time, then fails. The rules are unchanged.
       stage:
         - id: stale-out
           widget: Readout

@@ -88,6 +88,11 @@ The deck shows no other numeric results; the remaining examples test the models 
 - **Symptoms.** The request-path model maps: dropped by SG / stopped instance / stale DNS → time-out; nothing listening for
   outside callers → connection refused; http to an HTTPS-only Jupyter, or https to the plain-HTTP Spark UI → protocol
   error. These are standard TCP/HTTP behaviours; error wording is kept generic and never presented as recorded output.
+- **SPARK_HOME and notebooks.** The conda-forge `pyspark` package bundles its own Spark, so a notebook can start a
+  SparkSession even if the `.bashrc` exports were skipped; only terminal commands (`spark-submit`) notice. A SPARK_HOME
+  that points at a folder that was never unpacked does break the notebook. `installCheck` models exactly this, and marks
+  steps whose prerequisite failed as "blocked" (e.g. no conda → no bdcc → no pyspark).
+- **Quiz CIDR blocks** shorter than /24 use private 10.20.0.0 space, so no generated block covers real public addresses.
 - **Install-chain symptoms** (`installCheck`) are illustrations of the first command that needs the missing piece, not
   recorded runs. Wording is generic (e.g. "Unable to locate package conda", "ModuleNotFoundError: No module named
   'pyspark'").

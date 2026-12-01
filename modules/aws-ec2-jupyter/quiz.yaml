@@ -116,13 +116,13 @@ templates:
       A thesis group has {=budget} dollars of AWS credit for the month. Their instance costs {=rate|4} dollars per hour,
       its volume is {=storageGiB} GiB at {=storageRate} per GB-month, and its public IPv4 costs {=ipv4Rate} per running
       hour. How many hours can it run this month? Round to the nearest whole hour.
-    answer: { var: hours, tol: 0.6 }
+    answer: { var: roundedHours, tol: 0 }
     hints:
       - Some of the budget is gone before the instance runs at all.
       - Pay the month's storage first, then divide what is left by the cost of one running hour.
     explanation: |
       Storage $= {=storageGiB} \times {=storageRate} = {=storage|2f}$, leaving {=left|2f}. One running hour costs
-      $ {=rate|4} + {=ipv4Rate} = {=perHour|4}$. Hours $= {=left|2f} / {=perHour|4} \approx {=hours|0}$.
+      $ {=rate|4} + {=ipv4Rate} = {=perHour|4}$. Hours $= {=left|2f} / {=perHour|4} = {=hours|2} \approx {=roundedHours}$.
 
   - id: bill-find-error
     type: find-error

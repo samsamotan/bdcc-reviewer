@@ -87,7 +87,19 @@ examples:
     page: 26
     fn: installCheck
     in: { skip: repo }
-    expect: { firstFailure: conda, runStatus: blocked }
+    expect: { firstFailure: conda, runStatus: blocked, status: [skipped, fails, blocked, ok, ok, ok, ok, blocked, blocked] }
+  - id: install-skip-bashrc
+    source: 'Jupyter on AWS, slide 33 (.bashrc exports); conda-forge pyspark bundles its own Spark'
+    page: 33
+    fn: installCheck
+    in: { skip: bashrc }
+    expect: { firstFailure: terminal, runStatus: ok, breaks: true, status: [ok, ok, ok, ok, ok, skipped, ok, ok, ok] }
+  - id: install-skip-spark
+    source: 'Jupyter on AWS, slides 32-33 (SPARK_HOME set to a folder that was never unpacked)'
+    page: 32
+    fn: installCheck
+    in: { skip: spark }
+    expect: { firstFailure: run, runStatus: fails }
   - id: install-skip-pyspark
     source: 'Jupyter on AWS, slide 34 (conda install pyspark)'
     page: 34
@@ -215,3 +227,8 @@ examples:
     fn: lifecycle
     in: { actions: [stop, terminate, start] }
     expect: { final: terminated, ebsKept: false, errors: 1, finalPublicIp: none }
+  - id: life-many-starts
+    source: 'Beyond the slides: every start borrows a fresh public address'
+    fn: lifecycle
+    in: { actions: [stop, start, stop, start, stop, start] }
+    expect: { distinctPublic: 4, privateIp: 172.31.20.5 }

@@ -141,14 +141,15 @@ case:
           - '`MEMORY_ONLY`'
           - '`MEMORY_ONLY_2`'
           - '`DISK_ONLY_2`'
-          - '`MEMORY_AND_DISK` (or the `cache()` default, `MEMORY_AND_DISK_DESER`)'
+          - '`MEMORY_AND_DISK`'
         answer: 3
         optionFeedback:
           '0': 'Partitions that do not fit in memory are not kept and are recomputed when needed.'
           '1': 'Two copies need 120 GB of memory; there are 40.'
           '2': 'Everything on disk, twice: slow and 120 GB, when memory could hold two thirds of one copy.'
         model: |
-          Memory and disk: what fits stays in memory, the rest spills to local disk, so nothing is recomputed. A `_2`
+          Memory and disk (the `cache()` default, `MEMORY_AND_DISK_DESER`, works too): what fits stays in memory,
+          the rest spills to local disk, so nothing is recomputed. A `_2`
           level doubles the space, which is only worth it when losing an executor would be very costly.
 
     - id: fix-the-loop

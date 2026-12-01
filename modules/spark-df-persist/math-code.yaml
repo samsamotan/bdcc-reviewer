@@ -6,13 +6,12 @@ sections:
       A counting [[udf]] shows how many rows Spark computed. Without a cache each [[action]] reruns the whole
       [[lineage]]; with [[spark-cache|cache()]] the first action after it computes and stores, and later ones read.
     keyFormula: '\text{calls} = n \cdot a_{\text{before}} + n \cdot [\text{an action after cache()}]'
-    state: { upTo: 0 }
     derive:
       - { fn: counterSheet, in: { upTo: 0, through: 7 }, out: cs }
     live:
       - id: table
         widget: Matrix
-        props: { rows: '@cs.rows', cols: '@cs.cols', values: '@cs.values', rowHeader: step, title: 'The counter story on the 12 lesson trips (real run)' }
+        props: { rows: '@cs.rows', cols: '@cs.cols', values: '@cs.values', rowHeader: '#', title: 'The counter story on the 12 lesson trips (real run)' }
     steps:
       - tex: |
           \anchor{udf}{\text{one call per row}} \quad\text{on a}\quad \anchor{lineage}{\text{recipe of } n = 12 \text{ rows}}

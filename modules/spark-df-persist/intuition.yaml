@@ -113,7 +113,7 @@ scenes:
     stage:
       - id: sheet
         widget: Matrix
-        props: { rows: '@cs.rows', cols: '@cs.cols', values: '@cs.values', rowHeader: step, title: 'The counter story, continued' }
+        props: { rows: '@cs.rows', cols: '@cs.cols', values: '@cs.values', rowHeader: '#', title: 'The counter story, continued' }
       - id: mark-out
         widget: Text
         hidden: true

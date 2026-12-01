@@ -1,6 +1,6 @@
 schemaVersion: 1
 id: spark-df-persist
-version: 1.0.0
+version: 1.1.0
 title: 'Spark DataFrames IV: Caching, Persistence and Checkpoints'
 shortTitle: DF Persist
 summary: |
@@ -51,7 +51,7 @@ requires:
 authoring:
   generatedBy: Claude
   generatedAt: '2026-12-01'
-  notes: '2026-12-01: v1.0.0, new module from the Persistence and Checkpointing sections of the Spark DataFrame API lab notebook. Every Spark output is a real run (PySpark 4.0.5, classic local[4] on Linux, Python 3.12.3), copied into logic.js by a build script; the notebook''s own saved outputs are shown beside them. Problems 2-4, which sit under the Checkpointing heading, belong to spark-df-formats.'
+  notes: '2026-12-01: v1.0.0, new module from the Persistence and Checkpointing sections of the Spark DataFrame API lab notebook. Every Spark output is a real run (PySpark 4.0.5, classic local[4] on Linux, Python 3.12.3), copied into logic.js by a build script; the notebook''s own saved outputs are shown beside them. Problems 2-4, which sit under the Checkpointing heading, belong to spark-df-formats. 2026-12-01: v1.1.0, mock exam (exam.yaml, generator examQ): reruns with a mid-way cache, storage level and space, identification, payoff, loop plan lines, checkpoint files and lazy cost; every answer from the rules checked against the real runs.'
 guide: 2
 workbench: code
 objectives:

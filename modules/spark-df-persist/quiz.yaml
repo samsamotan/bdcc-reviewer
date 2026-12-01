@@ -754,3 +754,186 @@ templates:
     hints:
       - Do the three parts in order; each uses one rule from the lessons.
     explanation: Reruns, timing and files each follow one rule from the real runs.
+
+  # ---------------------------------------------------------------- mock exam (exam.yaml; one draw per attempt)
+  - id: exam-reruns
+    type: case
+    skills: [recompute, cache-basics]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: count-reruns }
+    prompt: |
+      `clean` adds a column from a counting [[udf]] to a table of **{=n} rows**. The notebook runs **{=k} actions**,
+      each a new query that filters on the UDF column, and calls `clean.cache()` **after action {=c}**.
+    parts:
+      - type: numeric
+        prompt: How many UDF calls come from the {=c} action(s) **before** `cache()`?
+        answer: { var: callsBefore, tol: 0 }
+        hints: ['Each action without a filled cache scores every row.']
+        explanation: '${=c} \times {=n} = {=callsBefore}$.'
+      - type: numeric
+        prompt: How many UDF calls does the counter show after **all {=k} actions**?
+        answer: { var: callsTotal, tol: 0 }
+        hints: ['The first action after `cache()` fills it; later ones read it.']
+        explanation: 'Per action: ${=perList} = {=callsTotal}$.'
+      - type: mcq
+        prompt: 'Where should `clean.cache()` have gone to make the total as small as possible?'
+        options:
+          - 'Right after `clean = ...`, before the first action'
+          - 'After the last action'
+          - 'Before every action'
+          - 'Nowhere: caching never reduces UDF calls'
+        answer: 0
+        explanation: Cached before the first action, only that action scores the rows ({=n} calls in all).
+    hints:
+      - Split the actions into before `cache()`, the filling action, and the rest.
+    explanation: |
+      Before: {=callsBefore}; the filling action: {=callsFill}; later actions: 0. Total **{=callsTotal}**.
+
+  - id: exam-storage
+    type: case
+    skills: [storage-levels, cache-inspect]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: storage-levels }
+    prompt: |
+      Stored once, `clean` takes **{=size} GB**. The executors have **{=mem} GB** of memory between them, and
+      rebuilding `clean` from the file takes 20 minutes.
+    parts:
+      - type: mcq
+        prompt: Which storage level fits best?
+        options: ['`MEMORY_ONLY`', '`MEMORY_AND_DISK`', '`MEMORY_ONLY_2`', '`NONE`']
+        answer: 1
+        explanation: The table is bigger than memory, so let the rest spill to disk instead of being recomputed.
+      - type: numeric
+        prompt: 'A teammate uses `persist(StorageLevel.MEMORY_AND_DISK_2)` instead. How many GB does the cluster use to hold it?'
+        answer: { var: space2, tol: 0.01 }
+        hints: ['Count the copies the `_2` asks for.']
+        explanation: '${=size} \times 2 = {=space2}$ GB.'
+      - type: mcq
+        prompt: 'Right after `clean.cache()` and before any action, what does `clean.is_cached` print, and is the cache filled?'
+        options:
+          - '`True`, but nothing is stored until the next action'
+          - '`False` until an action fills it'
+          - '`True`, and the rows are already stored'
+          - 'It raises an error before an action'
+        answer: 0
+        explanation: '`is_cached` means marked. The inner `isFinalPlan=true` under `InMemoryRelation` shows it is filled.'
+    hints:
+      - Memory alone is too small; copies cost space.
+    explanation: '`MEMORY_AND_DISK`; `_2` doubles the space to {=space2} GB; `is_cached` is `True` before anything is stored.'
+
+  - id: exam-identify
+    type: code-fill
+    lang: text
+    skills: [cache-inspect, checkpoint-basics]
+    difficulty: 2
+    tags: [term]
+    generator: examQ
+    lessonRef: { tab: intuition, id: reading-the-plan }
+    prompt: 'Identification: fill in each blank with the exact name Spark uses.'
+    code: |
+      In explain(), a cached table shows as the node __BLANK_1__.
+      A checkpointed table's plan starts with Scan __BLANK_2__.
+      Before any checkpoint, set the folder with spark.sparkContext.__BLANK_3__(path).
+      To free a cached table's stored rows, call __BLANK_4__().
+    blanks:
+      '1': { accept: [InMemoryRelation], hint: 'I…' }
+      '2': { accept: [ExistingRDD], hint: 'E…' }
+      '3': { accept: [setCheckpointDir], hint: 's…' }
+      '4': { accept: [unpersist], hint: 'u…' }
+    hints:
+      - Two plan nodes, one setup call, one clean-up method.
+    explanation: '`InMemoryRelation`, `Scan ExistingRDD`, `setCheckpointDir`, `unpersist()`.'
+
+  - id: exam-payoff
+    type: case
+    skills: [cache-payoff]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: cache-payoff }
+    prompt: |
+      Timing the report query: **{=t} s** per action without a cache. With `cache()`, the first action takes
+      **{=t1} s** and every later one **{=t2} s**. The team runs **{=kT} actions**.
+    parts:
+      - type: numeric
+        prompt: Total seconds without a cache? (2 decimal places)
+        answer: { var: noCache, tol: 0.01 }
+        hints: ['k × t.']
+        explanation: '${=kT} \times {=t} = {=noCache|2}$ s.'
+      - type: numeric
+        prompt: Total seconds with the cache? (2 decimal places)
+        answer: { var: withCache, tol: 0.01 }
+        hints: ['t₁ + (k − 1) × t₂.']
+        explanation: '${=t1} + {=kTm1} \times {=t2} = {=withCache|2}$ s.'
+      - type: numeric
+        prompt: What is the smallest number of actions for which caching is faster overall?
+        answer: { var: breakEven, tol: 0 }
+        hints: ['Compare k × t with t₁ + (k − 1) × t₂ for k = 1, 2, 3, …']
+        explanation: 'The first k where the cached total is smaller: **{=breakEven}**.'
+    hints:
+      - Totals first, then the break-even count.
+    explanation: 'Saved over {=kT} actions: {=saved|2} s. Caching pays from action {=breakEven}.'
+
+  - id: exam-loop
+    type: case
+    skills: [long-lineage, checkpoint-basics, checkpoint-files, checkpoint-variants]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: lineage-length }
+    prompt: |
+      A loop runs **{=R} rounds** like the lesson's loop: `explain()` prints $4 + 2i$ lines after round $i$, and 2 lines
+      right after `state = state.checkpoint()`. The fixed version checkpoints every **{=E} rounds**; each checkpointed
+      `state` has **{=p} partitions**.
+    parts:
+      - type: numeric
+        prompt: How many lines does `explain()` print after round {=R} **without** checkpoints?
+        answer: { var: linesNo, tol: 0 }
+        hints: ['4 + 2 × rounds.']
+        explanation: '$4 + 2 \times {=R} = {=linesNo}$.'
+      - type: numeric
+        prompt: How many lines after round {=R} **with** a checkpoint every {=E} rounds?
+        answer: { var: linesCk, tol: 0 }
+        hints: ['Find the last checkpoint round, then count the rounds since.']
+        explanation: 'Last checkpoint at round {=lastCk}, {=sinceCk} round(s) since: $4 + 2 \times {=sinceCk} = {=linesCk}$.'
+      - type: numeric
+        prompt: How many files (part files and `.crc` files) do the checkpoints leave in their `rdd-N` folders?
+        answer: { var: files, tol: 0 }
+        hints: ['Checkpoints × partitions × 2.']
+        explanation: '{=ckpts} checkpoints × {=p} partitions × 2 = {=files}.'
+      - type: numeric
+        prompt: |
+          Instead, `saved = clean.checkpoint(eager=False)` is called on the {=n}-row table, then two actions run on
+          `saved`. How many UDF calls does that cost?
+        answer: { var: lazyCalls, tol: 0 }
+        hints: ['A lazy checkpoint computes at its first action: once to answer, once to write.']
+        explanation: '$2 \times {=n} = {=lazyCalls}$; the second action reads the files.'
+    hints:
+      - Each part uses one rule from the checkpoint lessons.
+    explanation: 'Plan {=linesNo} → {=linesCk} lines; {=files} files; the lazy checkpoint costs {=lazyCalls} calls.'
+
+  - id: exam-ckpt-mcq
+    type: mcq
+    skills: [checkpoint-variants]
+    difficulty: 2
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: intuition, id: three-checkpoints }
+    prompt: |
+      The loop runs overnight on a shared cluster where executors are sometimes taken away. Which call should it use
+      every few rounds?
+    options:
+      - '`state = state.checkpoint()` with the directory on shared storage'
+      - '`state = state.localCheckpoint()`'
+      - '`state.cache()`'
+      - '`state.checkpoint()`, without keeping the result'
+    answer: 0
+    optionFeedback:
+      '1': 'Local checkpoints live on the executors; losing one loses those rows.'
+      '2': 'A cache keeps the growing lineage.'
+      '3': 'Only the returned DataFrame starts from the saved files.'
+    explanation: A reliable checkpoint writes files that survive lost executors and cuts the lineage.

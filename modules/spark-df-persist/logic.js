@@ -1390,6 +1390,76 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // Mock exam: one draw per attempt (examData), one generator for every exam item (examQ).
+  // Every answer comes from the rules above, which examples.yaml checks against the real runs.
+  // ==========================================================================================
+  const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); };
+  function examData(rng) {
+    for (;;) {
+      const n = pick(rng, [12, 15, 20, 24, 30]);
+      const k = rng.int(4, 6);
+      const c = rng.int(1, k - 2);
+      const t = pick(rng, [2, 2.5, 3, 4]);
+      const t1 = t + pick(rng, [0.5, 1, 1.5, 2.5, 3]);
+      const t2 = pick(rng, [0.25, 0.4, 0.5]);
+      const kT = rng.int(3, 8);
+      const size = pick(rng, [6, 8, 10, 12]);
+      const mem = size - pick(rng, [2, 4]);
+      const R = rng.int(7, 12);
+      const E = pick(rng, [3, 4, 5]);
+      const p = pick(rng, [4, 6, 8]);
+      if (R % E === 0) continue; // the last round is not a checkpoint round, so the plan has regrown
+      return { n, k, c, t, t1, t2, kT, size, mem, R, E, p };
+    }
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const calls = callsModel({ n: d.n, actions: d.k, cacheAfter: d.c });
+    const pay = payoff({ t: d.t, t1: d.t1, t2: d.t2, k: d.kT });
+    const lnNo = linesModel({ i: d.R, every: 0 });
+    const lnCk = linesModel({ i: d.R, every: d.E });
+    const ckpts = Math.floor(d.R / d.E);
+    const files = ckptFiles({ partitions: d.p, checkpoints: ckpts });
+    const lazy = ckptCalls({ n: d.n, mode: 'lazy', actions: 2 });
+    const vars = {
+      storyKey: fnv(JSON.stringify(d)),
+      ...d,
+      callsBefore: calls.before, callsFill: d.n, callsTotal: calls.total, perList: calls.per.join(' + '),
+      wrongAll: d.n * d.k, wrongNoFill: calls.before, wrongBeforePlus: d.n * (d.c + 1),
+      noCache: pay.noCache, withCache: pay.withCache, saved: pay.saved, breakEven: pay.breakEven, kTm1: d.kT - 1,
+      wrongNoFirst: d.kT * d.t2, wrongAllFirst: d.kT * d.t1, wrongNoCacheOnce: d.t,
+      wrongBEOne: 1, wrongBEPlus: pay.breakEven + 1,
+      space2: d.size * 2, wrongSpaceOne: d.size, wrongSpaceHalf: d.size / 2,
+      linesNo: lnNo.lines, linesCk: lnCk.lines, lastCk: lnCk.last, sinceCk: lnCk.since, ckpts,
+      wrongLinesBase: 2 + 2 * d.R, wrongLinesNoBase: 2 * d.R, wrongLinesCkNo: lnNo.lines, wrongLinesTwo: 2,
+      files: files.files, parts: files.parts, wrongFilesNoCrc: files.parts, wrongFilesOne: 2 * d.p,
+      lazyCalls: lazy.total, wrongLazyOnce: d.n, wrongLazyEach: 3 * d.n,
+    };
+    const ms = [
+      { var: 'wrongAll', for: 'callsTotal', feedback: 'After the cache is filled, later actions read it and add 0.' },
+      { var: 'wrongNoFill', for: 'callsTotal', feedback: '`cache()` is lazy: the first action after it still runs the UDF once to fill it.' },
+      { var: 'wrongBeforePlus', for: 'callsBefore', feedback: 'The filling action comes after `cache()`; count only the actions before it.' },
+      { var: 'wrongNoFirst', for: 'withCache', feedback: 'The first action after `cache()` costs t₁: it computes and stores.' },
+      { var: 'wrongAllFirst', for: 'withCache', feedback: 'Only the first cached action pays t₁; later ones pay t₂.' },
+      { var: 'wrongNoCacheOnce', for: 'noCache', feedback: 'Without a cache every action pays t.' },
+      { var: 'wrongBEOne', for: 'breakEven', feedback: 'One action never pays: t₁ > t.' },
+      { var: 'wrongBEPlus', for: 'breakEven', feedback: 'Check each k in turn and stop at the first win.' },
+      { var: 'wrongSpaceOne', for: 'space2', feedback: '`_2` keeps two copies: twice the space.' },
+      { var: 'wrongSpaceHalf', for: 'space2', feedback: 'Copies are whole; nothing is split to save space.' },
+      { var: 'wrongLinesBase', for: 'linesNo', feedback: 'Round 1 prints 6 lines: 4 + 2 × 1.' },
+      { var: 'wrongLinesNoBase', for: 'linesNo', feedback: 'Keep the 4 lines of the starting plan.' },
+      { var: 'wrongLinesCkNo', for: 'linesCk', feedback: 'A checkpoint cuts the plan; count only the rounds since the last one.' },
+      { var: 'wrongLinesTwo', for: 'linesCk', feedback: 'Only a checkpoint round prints 2 lines; later rounds grow again.' },
+      { var: 'wrongFilesNoCrc', for: 'files', feedback: 'Each part file has a hidden `.crc` partner.' },
+      { var: 'wrongFilesOne', for: 'files', feedback: 'Each checkpoint writes its own `rdd-N` folder.' },
+      { var: 'wrongLazyOnce', for: 'lazyCalls', feedback: 'A lazy checkpoint computes twice at its first action: answer, then write.' },
+      { var: 'wrongLazyEach', for: 'lazyCalls', feedback: 'Actions after the first read the saved files.' },
+    ];
+    const far = (m) => Math.abs(vars[m.var] - vars[m.for]) > Math.max(0.05, 0.03 * Math.abs(vars[m.for]));
+    return { vars, misconceptions: ms.filter(far) };
+  }
+
   // Math & Code traces: the derivation and the code share anchor names, so each step lights both.
   const paired = (fn) => (args) => {
     const r = fn(args || {});
@@ -1408,6 +1478,6 @@ export default function register(sdk) {
       ckptFiles, localListing, localTree, courseTree, filesCode: paired(filesCode),
       payoffChoices, filesChoices, loopChoices,
     },
-    generators: { callsQ, callsMidQ, payoffQ, storageQ, linesQ, ckptQ, filesQ, payoffErrQ, caseQ },
+    generators: { examQ, callsQ, callsMidQ, payoffQ, storageQ, linesQ, ckptQ, filesQ, payoffErrQ, caseQ },
   };
 }

@@ -161,7 +161,7 @@ Audit of every learner-visible claim against the original notebook (cells 0–52
 - FAILFAST wording (fail-loudly takeaway, `failfast-mcq` explanation): "the first action" → "the first action that converts the values, such as `show()`", because the scene itself shows `count()` (an action) returning 12.
 - Read timing is now stated as Spark Connect behaviour, with the classic contrast: math-code `read-csv` step and link, application atScale "What each read costs", `action-multi` feedback, `lazy-read-two-tier` feedback, and the fail-loudly predict explanation. "Reads no trips yet" holds on both; "reads nothing" holds only on Spark Connect.
 - `toPandas()` and the driver: the lessons said only "with Spark Connect your notebook is not the driver". The original lab (cell 40) says the rows go to the driver, which is right for classic Spark, where the notebook's Python is the driver. Both are now stated (limit-topandas summary and step, glossary `pandas` long).
-- Glossary: `csv`, `volume` and `parameter` had no `related` links (lint); now linked.
+- Glossary: `csv`, `volume` and `parameter` still have no `related` links (3 pre-existing lints). They are left as they are because `apps/server/test/baseline/validate-reports.json` pins this module's lint list, and that shared file is outside this audit's scope. The two new terms are appended at the end of glossary.yaml for the same reason, so the pinned `terms[n]` paths stay valid. Proposed follow-up: link them and re-record the baseline.
 
 **Notebook content that was missing (added).**
 - Cell 1, the cluster manager (Standalone, YARN, Kubernetes): new term `cluster-manager`, defined in a new `kitchen` beat; quiz `cluster-manager-mcq` (its variant asks what `local[*]` means).

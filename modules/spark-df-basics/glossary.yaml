@@ -17,17 +17,6 @@ terms:
     short: A worker on the cluster that runs tasks on its own slice of the data, like a line cook.
     related: [driver, cluster]
     skills: [spark-session]
-  - id: cluster-manager
-    term: Cluster manager
-    aka: [cluster managers, YARN, Kubernetes, Standalone]
-    short: 'The service that hands out a cluster''s computers and memory to Spark jobs. Spark works with its own Standalone manager, Hadoop YARN or Kubernetes.'
-    long: |
-      The [[driver]] asks the cluster manager for computers, and the [[executor|executors]] start on the ones it gives.
-      Except for Spark's own Standalone manager, it is not part of Spark. On Databricks you never see it; in local mode
-      (`.master("local[*]")`) there is none, because the driver and the executor work share one program (one Java
-      virtual machine) on one computer, as threads.
-    related: [cluster, driver, executor]
-    skills: [spark-session]
   - id: sparksession
     term: SparkSession
     aka: [spark session, Spark session]
@@ -77,13 +66,11 @@ terms:
     aka: [CSV, comma-separated values]
     short: A plain text file where each line is one record and commas separate the values.
     long: CSV stands for comma-separated values.
-    related: [dataframe, volume]
     skills: [read-csv]
   - id: volume
     term: Volume
     aka: [volumes]
     short: A Databricks storage folder for files. The course data sits in the volume /Volumes/workspace/default/bdcc.
-    related: [csv]
     skills: [read-csv]
   - id: dataframe
     term: DataFrame
@@ -103,16 +90,6 @@ terms:
     short: One named field of a table, such as fare_amount, holding one value for every row.
     related: [column-object, data-type]
     skills: [read-csv]
-  - id: partition
-    term: Partition
-    aka: [partitions, partitioned]
-    short: 'One chunk of a DataFrame''s rows. Spark splits a table into partitions so executors can work on them at the same time.'
-    long: |
-      Each [[executor]] task works on one partition, the slice of rows it counts in the kitchen picture. Rows have
-      no fixed order because no partition is promised to come first: `show()` prints the rows of whichever partition
-      Spark reads first. Sort the rows when order matters.
-    related: [dataframe, executor, row]
-    skills: [show-inspect]
   - id: action
     term: Action
     aka: [actions]
@@ -129,7 +106,6 @@ terms:
     term: Parameter
     aka: [parameters]
     short: A named setting you pass inside a command's parentheses, such as header=True. The manual's signature lists each one with its default.
-    related: [csv, infer-schema]
     skills: [column-objects]
   - id: schema
     term: Schema
@@ -202,3 +178,24 @@ terms:
       slicing; a Spark DataFrame has none of them.
     related: [dataframe, driver]
     skills: [pandas-describe]
+  - id: cluster-manager
+    term: Cluster manager
+    aka: [cluster managers]
+    short: 'The service that hands out a cluster''s computers and memory to Spark jobs. Spark works with its own Standalone manager, Hadoop YARN or Kubernetes.'
+    long: |
+      The [[driver]] asks the cluster manager for computers, and the [[executor|executors]] start on the ones it gives.
+      Except for Spark's own Standalone manager, it is not part of Spark. On Databricks you never see it; in local mode
+      (`.master("local[*]")`) there is none, because the driver and the executor work share one program (one Java
+      virtual machine) on one computer, as threads.
+    related: [cluster, driver, executor]
+    skills: [spark-session]
+  - id: partition
+    term: Partition
+    aka: [partitions, partitioned]
+    short: 'One chunk of a DataFrame''s rows. Spark splits a table into partitions so executors can work on them at the same time.'
+    long: |
+      Each [[executor]] task works on one partition, the slice of rows it counts in the kitchen picture. Rows have
+      no fixed order because no partition is promised to come first: `show()` prints the rows of whichever partition
+      Spark reads first. Sort the rows when order matters.
+    related: [dataframe, executor, row]
+    skills: [show-inspect]

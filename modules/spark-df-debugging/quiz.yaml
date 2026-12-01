@@ -981,46 +981,6 @@ templates:
       raised nothing until an [[action]] such as `show()` or `count()`. Classic Spark is the other way round: the
       `select`, `filter` and `orderBy` lines raise at once, and `groupBy` waits for its summary.
 
-  - id: classic-vs-connect-mcq
-    type: mcq
-    skills: [lazy-eval]
-    difficulty: 2
-    tags: [code]
-    lessonRef: { tab: intuition, id: shopping-list }
-    prompt: |
-      The original lab ran classic Spark on one computer (`.master("local[*]")`), not Spark Connect. There a cell runs
-      `pu = trips.select("PULocatonID")` (misspelled), and a later cell runs `pu.show()`. What happens?
-    options:
-      - 'The `select` line itself raises the AnalysisException, before any data is read'
-      - 'The `select` line runs; the error appears at `pu.show()`, as on Spark Connect'
-      - 'Classic Spark fixes the spelling and prints `PULocationID`'
-      - 'The `select` line reads the whole file, then raises'
-    answer: 0
-    optionFeedback:
-      '1': 'That is Spark Connect''s timing. Classic Spark checks the names of each transformation on its own line (real run, PySpark 4.0.5).'
-      '2': 'No Spark fixes spellings; both raise an AnalysisException with a "Did you mean" list.'
-      '3': 'Checking a name needs only the column list. The failing select ran no job: nothing was read.'
-    hints:
-      - Lazy means the work waits for an action. Does checking a name need any work on the data?
-    explanation: |
-      Both kinds of Spark are lazy about the work: no data is read before an [[action]]. They differ in when they check
-      names. Classic Spark analyses each [[transformation]] as you write it, so a misspelled `select`, `filter` or
-      `orderBy` fails on its own line, and `groupBy("PULocatonID")` fails at its summary, `.count()`.
-      [[spark-connect|Spark Connect]] (Databricks) waits until an action or a look at the columns.
-    variants:
-      - prompt: 'On classic Spark, which of these lines raises the misspelling error **on its own line**?'
-        options:
-          - 'big = trips.filter(F.col("fare_amt") > 10)'
-          - 'g = trips.groupBy("PULocatonID")'
-          - 'from pyspark.sql import functions as F'
-          - 'n = 5'
-        answer: 0
-        optionFeedback:
-          1: 'On classic Spark, `groupBy` waits; its summary, such as `.count()`, raises (real run). On Spark Connect it is the other way round.'
-          2: An import names no column.
-          3: No column is named here.
-        explanation: 'Classic Spark checks a transformation''s column names on its own line: the misspelled filter fails at once.'
-
   - id: case-insensitive-mcq
     type: mcq
     skills: [lazy-eval, error-types]
@@ -1667,3 +1627,44 @@ templates:
           2: Confidence isn't correctness.
           3: Repetition isn't verification.
         explanation: Test AI suggestions before relying on them.
+
+  # ------------------------------------------------------------------ added in the 2026-12-01 audit (classic Spark vs Spark Connect)
+  - id: classic-vs-connect-mcq
+    type: mcq
+    skills: [lazy-eval]
+    difficulty: 2
+    tags: [code]
+    lessonRef: { tab: intuition, id: shopping-list }
+    prompt: |
+      The original lab ran classic Spark on one computer (`.master("local[*]")`), not Spark Connect. There a cell runs
+      `pu = trips.select("PULocatonID")` (misspelled), and a later cell runs `pu.show()`. What happens?
+    options:
+      - 'The `select` line itself raises the AnalysisException, before any data is read'
+      - 'The `select` line runs; the error appears at `pu.show()`, as on Spark Connect'
+      - 'Classic Spark fixes the spelling and prints `PULocationID`'
+      - 'The `select` line reads the whole file, then raises'
+    answer: 0
+    optionFeedback:
+      '1': 'That is Spark Connect''s timing. Classic Spark checks the names of each transformation on its own line (real run, PySpark 4.0.5).'
+      '2': 'No Spark fixes spellings; both raise an AnalysisException with a "Did you mean" list.'
+      '3': 'Checking a name needs only the column list. The failing select ran no job: nothing was read.'
+    hints:
+      - Lazy means the work waits for an action. Does checking a name need any work on the data?
+    explanation: |
+      Both kinds of Spark are lazy about the work: no data is read before an [[action]]. They differ in when they check
+      names. Classic Spark analyses each [[transformation]] as you write it, so a misspelled `select`, `filter` or
+      `orderBy` fails on its own line, and `groupBy("PULocatonID")` fails at its summary, `.count()`.
+      [[spark-connect|Spark Connect]] (Databricks) waits until an action or a look at the columns.
+    variants:
+      - prompt: 'On classic Spark, which of these lines raises the misspelling error **on its own line**?'
+        options:
+          - 'big = trips.filter(F.col("fare_amt") > 10)'
+          - 'g = trips.groupBy("PULocatonID")'
+          - 'from pyspark.sql import functions as F'
+          - 'n = 5'
+        answer: 0
+        optionFeedback:
+          1: 'On classic Spark, `groupBy` waits; its summary, such as `.count()`, raises (real run). On Spark Connect it is the other way round.'
+          2: An import names no column.
+          3: No column is named here.
+        explanation: 'Classic Spark checks a transformation''s column names on its own line: the misspelled filter fails at once.'

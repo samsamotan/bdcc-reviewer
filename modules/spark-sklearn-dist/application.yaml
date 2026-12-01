@@ -18,6 +18,8 @@ case:
     - { fn: realCell, in: { key: inf.wrong_name }, out: wname }
     - { fn: realCell, in: { key: inf.batches }, out: b5 }
     - { fn: realCell, in: { key: train.show_full }, out: zones }
+    - { fn: zoneSheet, in: { table: '@trips36', upTo: 3 }, out: zm }
+    - { fn: zonePredict, in: { table: '@trips36', zone: '138', other: '161', x: [1, 9, 1] }, out: zp }
     - { fn: realCell, in: { key: train.bad_schema }, out: badc }
     - { fn: realCell, in: { key: train.int_key }, out: badk }
     - { fn: realCell, in: { key: train.no_groupby }, out: nog }
@@ -41,17 +43,22 @@ case:
               Real output:
               {=read.out}
       decision:
-        prompt: What type does `printSchema()` show for `trip_distance`?
+        prompt: A teammate wants `trip_distance` to arrive as a number, not text. Which one change to the read does that?
         type: mcq
-        options: ['string', 'double', 'float', 'integer']
+        options:
+          - "Add `inferSchema=True` to `spark.read.csv(...)`"
+          - "Remove `header=True`"
+          - "Remove `.cache()`"
+          - "Remove `.limit(10000)`"
         answer: 0
         optionFeedback:
-          '1': 'Without inferSchema or a schema, Spark keeps the CSV text.'
-          '2': 'Only total_amount was cast to float.'
-          '3': 'Distances have decimals, and Spark did not look at the values anyway.'
+          '1': 'Without the header, the column names are lost and every column is still text.'
+          '2': 'cache keeps the rows in memory; it never changes a type.'
+          '3': 'limit only keeps fewer rows; the types stay the same.'
         model: |
-          `string`. Only `total_amount` was cast. The features reach the scoring function as text, and scikit-learn
-          converts text such as `'2.63'` to numbers itself, so scoring still works.
+          With `header=True` alone every column is read as `string`; only `total_amount` is cast afterwards (the real
+          schema appears after you answer). `inferSchema=True` (or an explicit schema) makes Spark read numbers as
+          numbers. Even as text, scikit-learn converts `'2.63'` itself, so the notebook's scoring still works.
 
     - id: score
       title: 2. Score every trip
@@ -105,28 +112,28 @@ case:
     - id: batches
       title: 3. How much Python work?
       say: |
-        On the cluster, each [[batch]] is one round trip between Spark and Python. To rehearse, the team runs
-        `repartition(3)` (3 partitions of 12 trips) and sets `maxRecordsPerBatch` to 5.
+        On the cluster, each [[batch]] is one round trip between Spark and Python. Tonight's December file sits in 4
+        partitions of 25,000 trips, and `maxRecordsPerBatch` is left at its default, 10,000.
       stage:
         - id: b5-out
           widget: Text
           hidden: true
           props:
             body: |
-              Real batch probe:
+              The same rule on the rehearsal file (real probe, 3 partitions of 12 trips at 5 per batch):
               {=b5.out}
       decision:
         prompt: How many batches does the scoring function's loop receive in all?
         type: mcq
-        options: ['9', '8', '3', '36']
+        options: ['12', '10', '4', '100,000']
         answer: 0
         optionFeedback:
-          '1': 'That splits all 36 rows at once. Batches never cross a partition: 3 per partition.'
+          '1': 'That splits all 100,000 rows at once. Batches never cross a partition: 3 per partition.'
           '2': 'That is the number of calls, one per partition.'
           '3': 'The function gets batches of rows, never one row at a time.'
         model: |
-          Each partition of 12 rows gives $\lceil 12/5 \rceil = 3$ batches (5, 5, 2), so $3 \times 3 = 9$. The
-          function is called 3 times, once per partition.
+          Each partition of 25,000 rows gives $\lceil 25{,}000/10{,}000 \rceil = 3$ batches (10,000, 10,000,
+          5,000), so $4 \times 3 = 12$. The function is called 4 times, once per partition.
 
     - id: per-zone
       title: 4. One fare model per zone
@@ -178,47 +185,56 @@ case:
     - id: read-zones
       title: 5. Read the zone models
       say: |
-        The three zone models, from the real run (coefficients for passengers, distance and payment type). Zone 138
-        is LaGuardia Airport, 161 Midtown Center, 237 Upper East Side South.
+        The three zone models (real fits, rounded to 4 decimals): coefficients for passengers (pc), distance (dist)
+        and payment type (pay), and the intercept. Zone 138 is LaGuardia Airport, 161 Midtown Center, 237 Upper East
+        Side South. A dispatcher asks for a quote: 1 passenger from the airport, 9 miles, paying by card.
       stage:
         - id: zone-table
-          widget: Text
-          props: { body: '@zones.out' }
+          widget: Matrix
+          props: { rows: '@zm.rows', cols: '@zm.cols', values: '@zm.values', rowHeader: zone, title: 'One model per pickup zone' }
       decision:
-        prompt: In which zone does the model add the most to a trip's total per extra mile?
+        prompt: What total does the right zone's model predict for that trip?
         type: mcq
-        options: ['138, LaGuardia Airport', '237, Upper East Side South', '161, Midtown Center', 'All the same: a mile is a mile']
+        options:
+          - '\${=zp.y|2}'
+          - '\${=zp.otherZone|2}'
+          - '\${=zp.noIntercept|2}'
+          - '\${=zp.signSlip|2}'
         answer: 0
         optionFeedback:
-          '1': 'Compare the second coefficient: 2.74 for 237 against 2.82 for 138.'
-          '2': '161 has the smallest distance coefficient, 2.54.'
-          '3': 'Each zone''s model learned its own per-mile rate from its own trips.'
+          '1': 'That uses zone 161''s model. The trip starts at the airport, zone 138.'
+          '2': 'You left out the intercept.'
+          '3': 'The payment coefficient is negative: it lowers the total.'
         model: |
-          The per-mile effect is the second [[regression-coefficient]]: 2.8179 (138) > 2.7431 (237) > 2.5361 (161).
-          The airport model also has the most negative payment coefficient (−5.53): its card trips tip the most.
+          Use zone 138's row: intercept + 0.3921 × 1 + 2.8179 × 9 + (−5.5293) × 1 = \${=zp.y|2}. Each zone has its
+          own per-mile rate; the airport's is the highest, and its payment coefficient is the most negative because
+          airport card trips tip the most.
 
     - id: tune
       title: 6. Tune next month's forest
       say: |
-        For next month the team tunes a random forest with the notebook's grid, `max_depth` [2, 5, 10] ×
+        For next month the team widens the notebook's grid with a fourth depth: `max_depth` [2, 5, 10, 20] ×
         `n_estimators` [20, 50, 100], `cv=5`, inside `parallel_backend('spark', n_jobs=4)`.
       stage:
         - id: count-out
           widget: Text
           hidden: true
-          props: { body: '@count.md' }
+          props:
+            body: |
+              For comparison, the notebook's own 3 × 3 grid (real run: candidates and splits, then whether it refitted):
+              {=count.md}
       decision:
         prompt: How many random forests does `gscv.fit` train in all?
         type: mcq
-        options: ['46', '45', '9', '31']
+        options: ['61', '60', '12', '36']
         answer: 0
         optionFeedback:
           '1': 'Add the refit of the winner on all training rows (refit=True by default).'
           '2': 'Each candidate is fitted once per fold.'
-          '3': 'Candidates multiply: 3 × 3 = 9, not 3 + 3 = 6 (which gives 6 × 5 + 1 = 31).'
+          '3': 'Candidates multiply: 4 × 3 = 12, not 4 + 3 = 7 (which gives 7 × 5 + 1 = 36).'
         model: |
-          $3 \times 3 = 9$ candidates, $\times 5$ folds = 45 search fits, plus 1 refit = 46. The real run confirms
-          9 candidates, 5 splits and a refit.
+          $4 \times 3 = 12$ candidates, $\times 5$ folds = 60 search fits, plus 1 refit = 61. The notebook's 3 × 3
+          grid gives 46 by the same rule.
 
     - id: next-year
       title: 7. Next year's request

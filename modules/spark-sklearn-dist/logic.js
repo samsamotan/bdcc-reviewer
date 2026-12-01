@@ -648,6 +648,16 @@ export default function register(sdk) {
     });
     return { rows: ZONES, cols, values, groups: fits.length, filled: Math.min(upTo, fits.length) };
   }
+  // A prediction from one zone's model (coefficients rounded to 4 decimals, as shown), with the results of common slips.
+  function zonePredict({ table, zone = '138', other = '161', x = [1, 9, 1] }) {
+    const fits = zoneFitsAll(table);
+    const pred = (z, noB0) => {
+      const g = fits.find((f) => f.zone === String(z));
+      return (noB0 ? 0 : rnd(g.intercept, 4)) + sumOf(g.coef.map((c, j) => rnd(c, 4) * x[j]));
+    };
+    const y = pred(zone, false);
+    return { y, noIntercept: pred(zone, true), otherZone: pred(other, false), signSlip: y - 2 * rnd(fits.find((f) => f.zone === String(zone)).coef[2], 4) * x[2] };
+  }
   // roles: sheet (Matrix of zoneSheet), trips (Matrix of tripsView). Two steps per zone.
   function zoneWalk({ table }) {
     const fits = zoneFitsAll(table);
@@ -1044,7 +1054,7 @@ export default function register(sdk) {
     fns: {
       realCell, realCells, tripsView, driverFit, predictTrip,
       batchPlan, batchSheet, batchWalk, mapTrace, batchCountTrace, setupPlan, slotSheet, slotTrace,
-      zoneSheet, zoneWalk, fitModelsTrace, zoneFitVsReal, r2Calc, r2Sheet, r2Trace,
+      zoneSheet, zonePredict, zoneWalk, fitModelsTrace, zoneFitVsReal, r2Calc, r2Sheet, r2Trace,
       gridSheet, gridWalk, gridPlan, gridTrace, splitPlan, slotPlan,
     },
     generators: { predictQ, batchesQ, batchErrorQ, groupsQ, gridQ, splitQ, r2Q, slotsQ, caseQ },

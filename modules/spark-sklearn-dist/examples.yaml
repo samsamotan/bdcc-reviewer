@@ -54,6 +54,12 @@ examples:
     fn: zoneSheet
     in: { table: '@trips36', upTo: 3, withR2: true }
     expect: { groups: 3, values.1.0: 12, values.1.2: '2.5361', values.1.4: '5.9535', values.1.5: '0.9383' }
+  - id: zone-predict-airport
+    source: 'Application quote: zone 138 model (real fit, 4 decimals), 1 passenger, 9 miles, card'
+    fn: zonePredict
+    in: { table: '@trips36', zone: '138', other: '161', x: [1, 9, 1] }
+    expect: { y: 32.0957 }
+    tol: 0.0001
   - id: zone-walk-3
     source: 'Walk over the three groups of cell 78'
     fn: zoneWalk

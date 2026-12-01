@@ -580,6 +580,24 @@ export default function register(sdk) {
     "out": "(1) MapPartitionsRDD[106] at javaToPython at NativeMethodAccessorImpl.java:0 []\n |  MapPartitionsRDD[105] at javaToPython at NativeMethodAccessorImpl.java:0 []\n |  SQLExecutionRDD[104] at javaToPython at NativeMethodAccessorImpl.java:0 []\n |  MapPartitionsRDD[103] at javaToPython at NativeMethodAccessorImpl.java:0 []\n |  MapPartitionsRDD[101] at checkpoint at NativeMethodAccessorImpl.java:0 []\n |  ReliableCheckpointRDD[102] at checkpoint at NativeMethodAccessorImpl.java:0 []\n",
     "err": null,
     "ms": 218
+   },
+   "prune.count": {
+    "code": "calls = sc.accumulator(0)\n\n@udf(\"boolean\")\ndef is_long(distance):\n    calls.add(1)\n    return distance > 5\n\ntagged = trips.withColumn(\"long\", is_long(\"trip_distance\"))\nprint(tagged.count())\nprint(calls.value)",
+    "out": "12\n0\n",
+    "err": null,
+    "ms": 906
+   },
+   "prune.other_column": {
+    "code": "print(tagged.groupBy(\"VendorID\").count().count())\nprint(calls.value)",
+    "out": "2\n0\n",
+    "err": null,
+    "ms": 804
+   },
+   "prune.uses_column": {
+    "code": "print(tagged.filter(\"long\").count())\nprint(calls.value)",
+    "out": "4\n12\n",
+    "err": null,
+    "ms": 1648
    }
   };
   // ---- NB: the course notebook's saved outputs (full green-taxi data on the course server), cells 100-126.
@@ -645,7 +663,7 @@ export default function register(sdk) {
     "out": "== Physical Plan ==\nAdaptiveSparkPlan isFinalPlan=false\n+- Sort [count#7503L DESC NULLS LAST], true, 0\n   +- Exchange rangepartitioning(count#7503L DESC NULLS LAST, 200), ENSURE_REQUIREMENTS, [plan_id=1824]\n      +- HashAggregate(keys=[count#7503L], functions=[count(1)])\n         +- Exchange hashpartitioning(count#7503L, 200), ENSURE_REQUIREMENTS, [plan_id=1821]\n            +- HashAggregate(keys=[count#7503L], functions=[partial_count(1)])\n               +- Project [count#7503L]\n                  +- Scan ExistingRDD[PULocationID#5360,count#7503L]\n\n\n"
    }
   };
-  const META = {"final":{"python":"3.12.3","pyspark":"4.0.5","master":"local[4]","date":"2026-12-01"},"fix":{"python":"3.12.3","pyspark":"4.0.5","master":"local[4]","date":"2026-12-01"}};
+  const META = {"final":{"python":"3.12.3","pyspark":"4.0.5","master":"local[4]","date":"2026-12-01"},"fix":{"python":"3.12.3","pyspark":"4.0.5","master":"local[4]","date":"2026-12-01"},"prune":{"python":"3.12.3","pyspark":"4.0.5","master":"local[4]","date":"2026-12-01"}};
 
   // ---- small helpers -------------------------------------------------------------------------
   const realEntry = (k) => {
@@ -803,6 +821,11 @@ export default function register(sdk) {
       shuffle: { show1: lastNum('sh.setup'), show2: lastNum('sh.show2') - lastNum('sh.setup'),
         fill: lastNum('sh.cache') - lastNum('sh.show2'), cachedShows: lastNum('sh.cached_show') - lastNum('sh.cache') },
     };
+  }
+  // Column pruning (REAL prune.*, fresh uncached table): queries that never read the UDF column skip it.
+  function pruneCheck() {
+    const c = ['prune.count', 'prune.other_column', 'prune.uses_column'].map(lastNum);
+    return { wholeCount: c[0], otherColumn: c[1] - c[0], usesColumn: c[2] - c[1] };
   }
   // roles: code (Code pane), formula, table (live Matrix of counterSheet). One step per executed line.
   function recomputeCode() {
@@ -1377,7 +1400,7 @@ export default function register(sdk) {
   return {
     fns: {
       realCell, realCells, nbCell, planInfo, tripsView,
-      counterSheet, counterWalk, callsModel, counterCheck, staleTable, recomputeCode: paired(recomputeCode),
+      counterSheet, counterWalk, callsModel, counterCheck, staleTable, pruneCheck, recomputeCode: paired(recomputeCode),
       levelInfo, storageNeed, levelsSheet, levelsCode: paired(levelsCode),
       timingData, payoff, payoffSheet, payoffCode: paired(payoffCode),
       planLines, linesModel, linesCheck, lineageChart, lineageCode: paired(lineageCode),

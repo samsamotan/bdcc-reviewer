@@ -64,7 +64,7 @@ sections:
     pitfalls:
       - '`cache()` runs nothing: the counter does not move until the next action.'
       - 'Calling `cache()` after a DataFrame already ran `collect()`: in the real run, `collect()` and `toPandas()` on that same object kept rerunning the UDF. Cache before the first action.'
-      - 'Do not count with `count()` on the whole table: Spark skips an unused UDF column, so it adds 0 whether cached or not.'
+      - 'Do not count with `count()` on the whole table: Spark skips a UDF column no query reads (real run on a fresh, uncached table: `tagged.count()` added 0 calls, `tagged.filter("long").count()` added 12).'
     examTip: Count reruns per action; only the first action after `cache()` pays, and only if `cache()` came before it.
     tryIt: [calls-numeric, calls-hand, rerun-cloze]
 

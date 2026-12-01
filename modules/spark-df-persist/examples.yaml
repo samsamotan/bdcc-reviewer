@@ -31,6 +31,7 @@ examples:
     tol: 0
   - id: stale-object
     source: 'Real run final.json sa.*, fr.*, sh.* (stale and fresh objects; a shuffle in between)'
+    note: 'stale.count (+0) is not evidence of reading the cache: count() skips the UDF column (see column-pruning).'
     fn: staleTable
     in: {}
     expect:
@@ -43,6 +44,12 @@ examples:
       stale.selectStar: 0
       shuffle.show2: 12
       shuffle.cachedShows: 0
+    tol: 0
+  - id: column-pruning
+    source: 'Real run prune.json prune.* (fresh, uncached table: count(), a count by another column, a filter on the UDF column)'
+    fn: pruneCheck
+    in: {}
+    expect: { wholeCount: 0, otherColumn: 0, usesColumn: 12 }
     tol: 0
   - id: default-level
     source: 'Real run final.json sl.levels, sl.explain; notebook cell 109'

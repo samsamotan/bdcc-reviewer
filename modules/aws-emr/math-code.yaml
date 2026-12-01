@@ -380,7 +380,7 @@ sections:
 
   # ------------------------------------------------------------------ sizing
   - id: executor-sizing
-    title: How many executors fit
+    title: Executors per node and per cluster
     skills: [yarn-capacity, emr-architecture]
     beyondSlides: true
     summary: |

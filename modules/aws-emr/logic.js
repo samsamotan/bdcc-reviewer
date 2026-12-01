@@ -405,12 +405,12 @@ export default function register(sdk) {
       const noTask = c.perNode * coreCount;
       const misconceptions = [
         { var: 'wrongNoContainerOverhead', for: 'containerMiB', feedback: 'You left out the memory overhead. YARN must fit executor memory **plus** overhead: max(384 MiB, 10%).' },
-        { var: 'wrongLargerLimit', for: 'perNode', feedback: 'You took the larger of the two limits. The node runs out of the scarcer resource first, so take the **smaller**.' },
         { var: 'wrongWithPrimary', for: 'slots', feedback: 'The primary node runs no executors. Count only core and task nodes.' },
         { var: 'wrongPerNodeOnly', for: 'slots', feedback: 'That is one node. Multiply executors per node by the number of worker nodes.' },
       ];
       if (Math.abs(flatContainer - c.containerMiB) > 1) misconceptions.push({ var: 'wrongFlatContainer', for: 'containerMiB', feedback: 'You used 10% without the 384 MiB floor. For small executors the overhead is at least 384 MiB.' });
       if (noOverheadPerNode !== c.perNode) misconceptions.push({ var: 'wrongNoOverhead', for: 'perNode', feedback: 'You divided YARN memory by the executor memory alone. Each container also needs its overhead.' });
+      if (largerLimit !== c.perNode) misconceptions.push({ var: 'wrongLargerLimit', for: 'perNode', feedback: 'You took the larger of the two limits. The node runs out of the scarcer resource first, so take the **smaller**.' });
       if (noTask !== c.slots) misconceptions.push({ var: 'wrongNoTask', for: 'slots', feedback: 'Task nodes run executors too. Count core **and** task nodes.' });
       return {
         vars: { instanceType, execCores, execMemGiB, coreCount, taskCount, vcpu: c.vcpu, yarnMiB: c.yarnMiB, execMiB: c.execMiB,

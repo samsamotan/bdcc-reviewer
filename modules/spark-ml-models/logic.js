@@ -84,6 +84,11 @@ export default function register(sdk) {
     "out": "1.0\n",
     "err": null
    },
+   "lr.predict_df": {
+    "code": "lr_model.predict(test_v)",
+    "out": "",
+    "err": "Traceback (most recent call last):\n  ...\n  Cell lr.predict_df, line 1\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o190.predict.\n: java.lang.ClassCastException: class org.apache.spark.sql.classic.Dataset cannot be cast to class org.apache.spark.ml.linalg.Vector (org.apache.spark.sql.classic.Dataset and org.apache.spark.ml.linalg.Vector are in unnamed module of loader 'app')\n\t..."
+   },
    "lr.family": {
     "code": "print(lr.getFamily())\nprint(lr_model.numClasses, lr_model.numFeatures)",
     "out": "auto\n3 3\n",
@@ -166,7 +171,7 @@ export default function register(sdk) {
    },
    "dt.fit": {
     "code": "from pyspark.ml.classification import DecisionTreeClassifier\ndt = DecisionTreeClassifier(featuresCol='features', labelCol='tip_level', maxDepth=3)\ndt_model = dt.fit(train_v)\nprint(dt_model.toDebugString)",
-    "out": "DecisionTreeClassificationModel: uid=DecisionTreeClassifier_23172c7be124, depth=3, numNodes=9, numClasses=3, numFeatures=3\n  If (feature 0 <= 3.3499999999999996)\n   If (feature 2 <= 20.5)\n    Predict: 0.0\n   Else (feature 2 > 20.5)\n    Predict: 1.0\n  Else (feature 0 > 3.3499999999999996)\n   If (feature 0 <= 6.25)\n    If (feature 0 <= 3.7)\n     Predict: 2.0\n    Else (feature 0 > 3.7)\n     Predict: 1.0\n   Else (feature 0 > 6.25)\n    Predict: 2.0\n\n",
+    "out": "DecisionTreeClassificationModel: uid=DecisionTreeClassifier_52998e90eae3, depth=3, numNodes=9, numClasses=3, numFeatures=3\n  If (feature 0 <= 3.3499999999999996)\n   If (feature 2 <= 20.5)\n    Predict: 0.0\n   Else (feature 2 > 20.5)\n    Predict: 1.0\n  Else (feature 0 > 3.3499999999999996)\n   If (feature 0 <= 6.25)\n    If (feature 0 <= 3.7)\n     Predict: 2.0\n    Else (feature 0 > 3.7)\n     Predict: 1.0\n   Else (feature 0 > 6.25)\n    Predict: 2.0\n\n",
     "err": null
    },
    "dt.eval": {
@@ -251,7 +256,7 @@ export default function register(sdk) {
    },
    "pipe.stages": {
     "code": "pipe_model.stages",
-    "out": "[StringIndexerModel: uid=StringIndexer_dc82a97bc418, handleInvalid=error, VectorAssembler_acb1c571a9a8, LogisticRegressionModel: uid=LogisticRegression_1c501e5ac1df, numClasses=3, numFeatures=4]\n",
+    "out": "[StringIndexerModel: uid=StringIndexer_92d37d7b8af9, handleInvalid=error, VectorAssembler_3f0372dcd075, LogisticRegressionModel: uid=LogisticRegression_9988f04d132b, numClasses=3, numFeatures=4]\n",
     "err": null
    },
    "pipe.labels": {
@@ -272,7 +277,7 @@ export default function register(sdk) {
    "pipe.unseen": {
     "code": "new_trip = spark.createDataFrame([(41, 'Bronx', 18, 1, 3.2)], ['trip_id', 'pickup', 'hour', 'passengers', 'distance'])\npipe_model.transform(new_trip).select('trip_id', 'prediction').show()",
     "out": "",
-    "err": "Traceback (most recent call last):\n  ...\n  Cell pipe.unseen, line 2\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3110.showString.\n: org.apache.spark.SparkException: [FAILED_EXECUTE_UDF] User defined function (`StringIndexerModel$$Lambda$5526/0x00007e332d60b6a8`: (string) => double) failed due to: org.apache.spark.SparkException: Unseen label: Bronx. To handle unseen labels, set Param handleInvalid to keep.. SQLSTATE: 39000\n\t..."
+    "err": "Traceback (most recent call last):\n  ...\n  Cell pipe.unseen, line 2\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3111.showString.\n: org.apache.spark.SparkException: [FAILED_EXECUTE_UDF] User defined function (`StringIndexerModel$$Lambda$5527/0x00007136196150f0`: (string) => double) failed due to: org.apache.spark.SparkException: Unseen label: Bronx. To handle unseen labels, set Param handleInvalid to keep.. SQLSTATE: 39000\n\t..."
    },
    "pipe.keep": {
     "code": "pipe_keep = Pipeline(stages=[\n    StringIndexer(inputCol='pickup', outputCol='pickup_idx', handleInvalid='keep'),\n    VectorAssembler(inputCols=['distance', 'passengers', 'hour', 'pickup_idx'], outputCol='features'),\n    LogisticRegression(labelCol='tip_level'),\n])\npipe_keep.fit(train).transform(new_trip).select('trip_id', 'pickup', 'pickup_idx', 'prediction').show()",
@@ -291,23 +296,23 @@ export default function register(sdk) {
    },
    "save.listing": {
     "code": "import os\nfor root, dirs, files in sorted(os.walk('tip-model')):\n    print(root)\n    for f in sorted(files):\n        print('   ', f)",
-    "out": "tip-model\ntip-model/metadata\n    ._SUCCESS.crc\n    .part-00000-f7eea1a4-cef0-4770-9d00-4eddde48d3f1-c000.txt.crc\n    _SUCCESS\n    part-00000-f7eea1a4-cef0-4770-9d00-4eddde48d3f1-c000.txt\ntip-model/stages\ntip-model/stages/0_StringIndexer_dc82a97bc418\ntip-model/stages/0_StringIndexer_dc82a97bc418/data\n    ._SUCCESS.crc\n    .part-00000-4127a6de-ace5-4a98-88cb-2f1b84b79f06-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-4127a6de-ace5-4a98-88cb-2f1b84b79f06-c000.snappy.parquet\ntip-model/stages/0_StringIndexer_dc82a97bc418/metadata\n    ._SUCCESS.crc\n    .part-00000-183a646c-5097-4394-b5f6-60d3d3df1118-c000.txt.crc\n    _SUCCESS\n    part-00000-183a646c-5097-4394-b5f6-60d3d3df1118-c000.txt\ntip-model/stages/1_VectorAssembler_acb1c571a9a8\ntip-model/stages/1_VectorAssembler_acb1c571a9a8/metadata\n    ._SUCCESS.crc\n    .part-00000-52423ac6-7595-4d95-b11b-e01489f68579-c000.txt.crc\n    _SUCCESS\n    part-00000-52423ac6-7595-4d95-b11b-e01489f68579-c000.txt\ntip-model/stages/2_LogisticRegression_1c501e5ac1df\ntip-model/stages/2_LogisticRegression_1c501e5ac1df/data\n    ._SUCCESS.crc\n    .part-00000-70635c73-6357-4a10-95e9-5b9b6c63d544-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-70635c73-6357-4a10-95e9-5b9b6c63d544-c000.snappy.parquet\ntip-model/stages/2_LogisticRegression_1c501e5ac1df/metadata\n    ._SUCCESS.crc\n    .part-00000-ac14581f-bfda-4920-acfc-2b7897fe0f68-c000.txt.crc\n    _SUCCESS\n    part-00000-ac14581f-bfda-4920-acfc-2b7897fe0f68-c000.txt\n",
+    "out": "tip-model\ntip-model/metadata\n    ._SUCCESS.crc\n    .part-00000-92302cdf-8004-4ba4-bec1-cdf25ae0b033-c000.txt.crc\n    _SUCCESS\n    part-00000-92302cdf-8004-4ba4-bec1-cdf25ae0b033-c000.txt\ntip-model/stages\ntip-model/stages/0_StringIndexer_92d37d7b8af9\ntip-model/stages/0_StringIndexer_92d37d7b8af9/data\n    ._SUCCESS.crc\n    .part-00000-59e8cec5-0a51-409a-b127-dac240037ff6-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-59e8cec5-0a51-409a-b127-dac240037ff6-c000.snappy.parquet\ntip-model/stages/0_StringIndexer_92d37d7b8af9/metadata\n    ._SUCCESS.crc\n    .part-00000-09b9bbd3-ee1e-4037-b449-2765c6222492-c000.txt.crc\n    _SUCCESS\n    part-00000-09b9bbd3-ee1e-4037-b449-2765c6222492-c000.txt\ntip-model/stages/1_VectorAssembler_3f0372dcd075\ntip-model/stages/1_VectorAssembler_3f0372dcd075/metadata\n    ._SUCCESS.crc\n    .part-00000-36144965-278e-4741-9b9d-46e76ab4897e-c000.txt.crc\n    _SUCCESS\n    part-00000-36144965-278e-4741-9b9d-46e76ab4897e-c000.txt\ntip-model/stages/2_LogisticRegression_9988f04d132b\ntip-model/stages/2_LogisticRegression_9988f04d132b/data\n    ._SUCCESS.crc\n    .part-00000-63798a79-996a-4cde-8ca3-691b74d940ed-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-63798a79-996a-4cde-8ca3-691b74d940ed-c000.snappy.parquet\ntip-model/stages/2_LogisticRegression_9988f04d132b/metadata\n    ._SUCCESS.crc\n    .part-00000-fd0e53d4-7853-406c-9f02-8213dcb214c8-c000.txt.crc\n    _SUCCESS\n    part-00000-fd0e53d4-7853-406c-9f02-8213dcb214c8-c000.txt\n",
     "err": null
    },
    "save.pipe_listing": {
     "code": "for root, dirs, files in sorted(os.walk('tip-pipeline')):\n    print(root)\n    for f in sorted(files):\n        print('   ', f)",
-    "out": "tip-pipeline\ntip-pipeline/metadata\n    ._SUCCESS.crc\n    .part-00000-2e1cdc03-8aaa-4032-a754-e9cebc4e689a-c000.txt.crc\n    _SUCCESS\n    part-00000-2e1cdc03-8aaa-4032-a754-e9cebc4e689a-c000.txt\ntip-pipeline/stages\ntip-pipeline/stages/0_StringIndexer_dc82a97bc418\ntip-pipeline/stages/0_StringIndexer_dc82a97bc418/metadata\n    ._SUCCESS.crc\n    .part-00000-f1cb283f-779e-451a-8ead-2e4cb156704c-c000.txt.crc\n    _SUCCESS\n    part-00000-f1cb283f-779e-451a-8ead-2e4cb156704c-c000.txt\ntip-pipeline/stages/1_VectorAssembler_acb1c571a9a8\ntip-pipeline/stages/1_VectorAssembler_acb1c571a9a8/metadata\n    ._SUCCESS.crc\n    .part-00000-74e9f3ec-fc9b-4674-b2d2-831f3aa7f174-c000.txt.crc\n    _SUCCESS\n    part-00000-74e9f3ec-fc9b-4674-b2d2-831f3aa7f174-c000.txt\ntip-pipeline/stages/2_LogisticRegression_1c501e5ac1df\ntip-pipeline/stages/2_LogisticRegression_1c501e5ac1df/metadata\n    ._SUCCESS.crc\n    .part-00000-98f65a53-66a9-4730-b1a5-3951c9408955-c000.txt.crc\n    _SUCCESS\n    part-00000-98f65a53-66a9-4730-b1a5-3951c9408955-c000.txt\n",
+    "out": "tip-pipeline\ntip-pipeline/metadata\n    ._SUCCESS.crc\n    .part-00000-46622e99-19e0-468f-be88-18054b2283a3-c000.txt.crc\n    _SUCCESS\n    part-00000-46622e99-19e0-468f-be88-18054b2283a3-c000.txt\ntip-pipeline/stages\ntip-pipeline/stages/0_StringIndexer_92d37d7b8af9\ntip-pipeline/stages/0_StringIndexer_92d37d7b8af9/metadata\n    ._SUCCESS.crc\n    .part-00000-07ed9ae4-4cd0-480a-ba50-793497e986bf-c000.txt.crc\n    _SUCCESS\n    part-00000-07ed9ae4-4cd0-480a-ba50-793497e986bf-c000.txt\ntip-pipeline/stages/1_VectorAssembler_3f0372dcd075\ntip-pipeline/stages/1_VectorAssembler_3f0372dcd075/metadata\n    ._SUCCESS.crc\n    .part-00000-86230f00-5332-4e66-8faa-409e0fae6c81-c000.txt.crc\n    _SUCCESS\n    part-00000-86230f00-5332-4e66-8faa-409e0fae6c81-c000.txt\ntip-pipeline/stages/2_LogisticRegression_9988f04d132b\ntip-pipeline/stages/2_LogisticRegression_9988f04d132b/metadata\n    ._SUCCESS.crc\n    .part-00000-74d5e561-5bb7-4d80-b6d4-27d3558076df-c000.txt.crc\n    _SUCCESS\n    part-00000-74d5e561-5bb7-4d80-b6d4-27d3558076df-c000.txt\n",
     "err": null
    },
    "save.metadata": {
     "code": "import glob\nprint(open(glob.glob('tip-model/metadata/part-*')[0]).read())",
-    "out": "{\"class\":\"org.apache.spark.ml.PipelineModel\",\"timestamp\":1796121433582,\"sparkVersion\":\"4.0.5\",\"uid\":\"PipelineModel_18d680468401\",\"paramMap\":{\"stageUids\":[\"StringIndexer_dc82a97bc418\",\"VectorAssembler_acb1c571a9a8\",\"LogisticRegression_1c501e5ac1df\"]},\"defaultParamMap\":{}}\n\n",
+    "out": "{\"class\":\"org.apache.spark.ml.PipelineModel\",\"timestamp\":1796123169651,\"sparkVersion\":\"4.0.5\",\"uid\":\"PipelineModel_a53a80b44306\",\"paramMap\":{\"stageUids\":[\"StringIndexer_92d37d7b8af9\",\"VectorAssembler_3f0372dcd075\",\"LogisticRegression_9988f04d132b\"]},\"defaultParamMap\":{}}\n\n",
     "err": null
    },
    "save.again": {
     "code": "pipe_model.save('tip-model')",
     "out": "",
-    "err": "Traceback (most recent call last):\n  ...\n  Cell save.again, line 1\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3551.save.\n: java.io.IOException: Path tip-model already exists. To overwrite it, please use write.overwrite().save(path) for Scala and use write().overwrite().save(path) for Java and Python.\n\t..."
+    "err": "Traceback (most recent call last):\n  ...\n  Cell save.again, line 1\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3552.save.\n: java.io.IOException: Path tip-model already exists. To overwrite it, please use write.overwrite().save(path) for Scala and use write().overwrite().save(path) for Java and Python.\n\t..."
    },
    "save.overwrite": {
     "code": "pipe_model.write().overwrite().save('tip-model')\nprint('saved again')",
@@ -326,7 +331,7 @@ export default function register(sdk) {
    },
    "load.pipe": {
     "code": "pipe2 = Pipeline.load('tip-pipeline')\nprint(type(pipe2))\npipe2.getStages()",
-    "out": "<class 'pyspark.ml.pipeline.Pipeline'>\n[StringIndexer_dc82a97bc418, VectorAssembler_acb1c571a9a8, LogisticRegression_1c501e5ac1df]\n",
+    "out": "<class 'pyspark.ml.pipeline.Pipeline'>\n[StringIndexer_92d37d7b8af9, VectorAssembler_3f0372dcd075, LogisticRegression_9988f04d132b]\n",
     "err": null
    },
    "load.wrong": {
@@ -346,7 +351,7 @@ export default function register(sdk) {
    },
    "save.lr": {
     "code": "lr_model.save('lr-model')\nfor root, dirs, files in sorted(os.walk('lr-model')):\n    print(root)\n    for f in sorted(files):\n        print('   ', f)",
-    "out": "lr-model\nlr-model/data\n    ._SUCCESS.crc\n    .part-00000-bf565d79-3e4e-4d35-ac72-ae050257d0c4-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-bf565d79-3e4e-4d35-ac72-ae050257d0c4-c000.snappy.parquet\nlr-model/metadata\n    ._SUCCESS.crc\n    .part-00000-22c5d456-9d81-4c63-b73d-68b5d26acb1d-c000.txt.crc\n    _SUCCESS\n    part-00000-22c5d456-9d81-4c63-b73d-68b5d26acb1d-c000.txt\n",
+    "out": "lr-model\nlr-model/data\n    ._SUCCESS.crc\n    .part-00000-414c5869-9b19-491d-bc0d-42a2e87ea200-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-414c5869-9b19-491d-bc0d-42a2e87ea200-c000.snappy.parquet\nlr-model/metadata\n    ._SUCCESS.crc\n    .part-00000-cf449226-9d25-43bc-aa3f-d55af15169fb-c000.txt.crc\n    _SUCCESS\n    part-00000-cf449226-9d25-43bc-aa3f-d55af15169fb-c000.txt\n",
     "err": null
    },
    "load.lr": {
@@ -1390,6 +1395,79 @@ export default function register(sdk) {
     }
   }
 
+  // ---- mock exam: one data draw per attempt; every exam template calls examQ, which calls examData first ----
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+  }
+  function examData(rng) {
+    for (;;) {
+      const n = rng.pick([60, 80, 120, 200]);
+      const weights = rng.pick([[0.7, 0.3], [0.8, 0.2], [3, 1], [7, 3]]);
+      const sp = splitExpect({ n, weights });
+      const counts = [rng.int(14, 30), rng.int(8, 20), rng.int(4, 14)];
+      const pc = pcc({ counts, labels: ['0', '1', '2'] });
+      const pairs = drawPairs(rng, 15, rng.pick([0.35, 0.45, 0.6, 0.7]));
+      const sc = scoreClasses(pairs, CLASSES);
+      const z = CLASSES.map(() => rng.int(-25, 25) / 10);
+      const sm = softmax({ z });
+      const T = 20, va = rng.int(0, T), vb = rng.int(0, T - va), votes = rng.shuffle([va, vb, T - va - vb]);
+      const scores = rng.shuffle([0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95]).slice(0, 8);
+      const aucRows = scores.map((s, i) => [i + 1, i < 4 ? 1 : 0, s]);
+      const au = aucPairs({ rows: aucRows });
+      const regRows = [1, 2, 3, 4, 5].map((i) => { const y = rng.int(6, 30); return [i, y, y - rng.pick([-3, -2, -1, 1, 2, 3, 4])]; });
+      const rg = regMetrics({ rows: regRows });
+      // reject draws that are ambiguous or let a warned-against method land on the answer
+      if (sc.per.some((c) => c.support === 0) || Math.abs(sc.acc - pc.bar) < 0.03) continue;
+      if (!far(pc.majority, pc.pcc, 0.005) || !far(sc.macroF1, sc.weightedF1, 0.005) || !far(sc.weightedF1, sc.acc, 0.005)) continue;
+      if (new Set(z).size < 3 || sm.p[sm.pred] > 0.97 || !far(sm.p[sm.pred], sm.exps[sm.pred], 0.01) || !far(sm.p[sm.pred], 1 / 3, 0.01)) continue;
+      if (votes.filter((v) => v === Math.max(...votes)).length > 1) continue;
+      if (au.auc <= 0.5 || au.auc === 1) continue;
+      if (rg.sst === 0 || rg.r2 < 0.2 || !far(rg.rmse, rg.mae, 0.01) || !far(rg.mse, rg.rmse, 0.01)) continue;
+      return { n, weights, sp, counts, pc, pairs, sc, z, sm, T, votes, aucRows, au, regRows, rg };
+    }
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const cm = CLASSES.map((a) => CLASSES.map((b) => d.pairs.filter((p) => p[1] === a && p[2] === b).length));
+    const vTop = argmax(d.votes);
+    const beats = d.sc.acc >= d.pc.bar;
+    const aucShown = rng.shuffle(d.aucRows.slice());
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify([d.n, d.weights, d.counts, d.pairs, d.z, d.votes, d.aucRows, d.regRows])),
+        n: d.n, weights: '[' + d.weights.join(', ') + ']', expTest: d.sp.expectedTest, expTrain: d.sp.expected[0], pLast: d.sp.p[1],
+        z0: d.z[0], z1: d.z[1], z2: d.z[2], pTop: d.sm.p[d.sm.pred], predZ: d.sm.pred, expTop: d.sm.exps[d.sm.pred], expSum: d.sm.sum, third: 1 / 3,
+        T: d.T, v0: d.votes[0], v1: d.votes[1], v2: d.votes[2], vTop, pVote: d.votes[vTop] / d.T, rawVote: d.votes[vTop],
+        cmMd: mdTable(['true \\ pred', '0', '1', '2'], CLASSES.map((a) => ['**' + a + '**', ...cm[a]])),
+        correct: d.sc.correct, acc: d.sc.acc, wf1: d.sc.weightedF1, macro: d.sc.macroF1, balanced: sumOf(d.sc.per.map((c) => c.rec)) / 3,
+        f1a: d.sc.per[0].f1, f1b: d.sc.per[1].f1, f1c: d.sc.per[2].f1, s0: d.sc.per[0].support, s1: d.sc.per[1].support, s2: d.sc.per[2].support,
+        c0: d.counts[0], c1: d.counts[1], c2: d.counts[2], nAll: d.pc.n, pcc: d.pc.pcc, bar: d.pc.bar, majority: d.pc.majority,
+        squareList: d.pc.squares.map((s) => num(s, 4)).join(' + '), verdictNum: beats ? 1 : 0, verdictWord: beats ? 'reaches' : 'misses',
+        aucMd: mdTable(['trip', 'tipped', 'score'], aucShown.map((x) => ['T' + x[0], x[1], x[2]])), auc: d.au.auc, wins: d.au.wins, aucPairsN: d.au.total, flip: 1 - d.au.auc,
+        regMd: mdTable(['trip', 'total', 'prediction'], d.regRows.map((x) => ['T' + x[0], x[1], x[2]])),
+        rmse: d.rg.rmse, mae: d.rg.mae, mse: d.rg.mse, r2: d.rg.r2, sse: d.rg.sse, sst: d.rg.sst, mean: d.rg.mean, sseOverSst: d.rg.sse / d.rg.sst,
+      },
+      misconceptions: [
+        { var: 'expTrain', for: 'expTest', feedback: 'That is the training part; the test DataFrame is the last one.' },
+        { var: 'pLast', for: 'expTest', feedback: 'That is the share; multiply by the number of rows.' },
+        { var: 'expTop', for: 'pTop', feedback: 'Divide e^z by the sum of all three exponentials.' },
+        { var: 'third', for: 'pTop', feedback: 'The classes are not equally likely; bigger scores get bigger shares.' },
+        { var: 'rawVote', for: 'pVote', feedback: 'That is the raw vote total; divide by the number of trees.' },
+        { var: 'balanced', for: 'acc', feedback: 'You averaged the recalls. Accuracy is the diagonal over all rows.' },
+        { var: 'macro', for: 'wf1', feedback: 'That is the plain average of the F1s; weight each by its true count.' },
+        { var: 'acc', for: 'wf1', feedback: 'That is accuracy, not the weighted F1.' },
+        { var: 'majority', for: 'pcc', feedback: 'That is the largest share; PCC adds the squared shares.' },
+        { var: 'pcc', for: 'bar', feedback: 'The bar is 1.25 times PCC.' },
+        { var: 'flip', for: 'auc', feedback: 'You counted the pairs ranked the wrong way round.' },
+        { var: 'mae', for: 'rmse', feedback: 'That is MAE; RMSE squares the misses first.' },
+        { var: 'mse', for: 'rmse', feedback: 'You forgot the square root.' },
+        { var: 'sseOverSst', for: 'r2', feedback: 'R² is one minus SSE / SST.' },
+      ],
+    };
+  }
+
   return {
     fns: {
       realCell, realCells, ridesView, levelCounts, splitGrid, splitExpect,
@@ -1398,6 +1476,6 @@ export default function register(sdk) {
       confusion, confusionSheet, confusionWalk, aucPairs, pcc, lessonPcc, modelBoard, regMetrics,
       pipelineFit, savedLayout, layoutMatch, savedView, checkReal,
     },
-    generators: { splitQ, softmaxQ, rfQ, confQ, aucQ, pccQ, pccErrQ, regQ, caseQ },
+    generators: { splitQ, softmaxQ, rfQ, confQ, aucQ, pccQ, pccErrQ, regQ, caseQ, examQ },
   };
 }

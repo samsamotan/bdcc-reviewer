@@ -23,7 +23,7 @@
 ## Real runs (how every learner-visible output was made)
 - Harness: the shared Qdigo recording harness (`harness.py`); each cell runs in one shared namespace, in order. It
   records stdout, the echo of a last bare expression (Jupyter's Out[]) and a trimmed traceback (frames outside the
-  cell become `  ...`). Cells file: `cells.py`; run JSON: `out3.json` (build scratchpad, outside the repo).
+  cell become `  ...`). Cells file: `cells.py`; run JSON: `out4.json` (build scratchpad, outside the repo).
 - `build_logic.mjs` copies the run into `logic.js`: `REAL[key] = {code, out, err}` (out = stdout then the echo),
   `DATA` = the JSON printed by six data cells (full-precision predictions, coefficients), and `RIDES_CSV` = the
   exact CSV Spark read. Nothing is typed by hand.
@@ -35,9 +35,10 @@
 - Seeds: `randomSplit(..., seed=143)`, `RandomForestClassifier(seed=143)`, `GBTClassifier(seed=143)`,
   `RandomForestRegressor(seed=143)`. The notebook's own forest has no seed (cell 45) and its pipeline split has no
   seed (cell 51); the module always sets one so that every claim stays true on a re-run.
-- One run is shipped, `out3.json`. Earlier recordings gave the same numbers and differed only in random uids:
+- One run is shipped, `out4.json`. Earlier recordings gave the same numbers and differed only in random uids:
   `out1.json` lacked `pcc.weak`, `pcc.majority`, `pcc.test_levels` and a working `save.metadata`; `out2.json` lacked
-  `lr.predict_vector` (added after review, to show that a fitted model's `predict` takes a single vector).
+  `lr.predict_vector` (added after review: a fitted model's `predict` takes a single vector); `out3.json` lacked
+  `lr.predict_df` (added for the mock exam: `lr_model.predict(test_v)` fails with a ClassCastException).
 
 ## Data
 - `rides40`: 40 synthetic trips in the shape of the course NYC taxi data, made by a seeded script (`gen_data.mjs`,
@@ -130,6 +131,17 @@
   category, saving twice, loading with the wrong class); the on-disk listing and metadata file.
 - The notebook's Problem 2 (payment-type random forest, seed 2020, maxBins 1000) and Assignment 3 Problem 2's
   answer are not solved or reproduced. `randomSplit(seed=2020)` appears only as "another seed".
+
+## Mock exam (exam.yaml)
+- Mixed, like the final: "predict what Spark returns" case problems worked by hand, plus MCQ and identification.
+  No `coding` section: the browser cannot run PySpark.
+- One generator `examQ` for every item; it calls `examData(rng)` first (split size and weights, class counts,
+  15 test pairs, three logistic scores, forest votes over 20 trees, 8 binary scores, 5 regression rows) and returns
+  `storyKey` = a hash of that draw. Every answer comes from the same fns the examples check against Spark
+  (`splitExpect`, `softmax`, `scoreClasses`, `pcc`, `aucPairs`, `regMetrics`).
+- API facts in the MCQs are real runs: the estimator has no `predict` (`lr.predict_missing`), `model.predict` on a
+  DataFrame fails (`lr.predict_df`), `Pipeline.load` / `LogisticRegressionModel.load` on a saved PipelineModel fail
+  (`load.wrong`, `load.wrong_stage`).
 
 ## Skill map
 - split-data: concept 2; scene hold-out; section split-sizes.

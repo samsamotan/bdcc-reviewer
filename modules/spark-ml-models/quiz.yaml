@@ -803,3 +803,215 @@ templates:
       '3': 'VectorAssembler learns nothing, so it has only a metadata folder.'
       '4': 'The top folder has metadata and stages; the learned numbers sit inside each stage.'
     explanation: Every level has `metadata`; only stages that learned something (the indexer's list, the model's weights) also have `data`.
+
+  # =================================================================== mock exam (exam.yaml): one seed, one data draw
+  - id: exam-split
+    type: case
+    skills: [split-data]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      A DataFrame `trips` has {=n} rows. The notebook runs:
+
+      ```python
+      train, test = trips.randomSplit({=weights}, seed=143)
+      ```
+    parts:
+      - type: numeric
+        prompt: How many rows do you **expect** in `test`? (2 decimal places)
+        answer: { var: expTest, tol: 0.01 }
+        hints: ['Divide the last weight by the sum of the weights, then multiply by the row count.']
+      - type: numeric
+        prompt: How many rows do you expect in `train`? (2 decimal places)
+        answer: { var: expTrain, tol: 0.01 }
+    hints: ['Weights are divided by their sum first.']
+    explanation: 'The test share is {=pLast|4}, so $ {=n} \times {=pLast|4} = {=expTest|2}$ test rows and {=expTrain|2} training rows are expected. Real counts wander around these, because each row is its own random draw.'
+
+  - id: exam-predict-mcq
+    type: mcq
+    skills: [fit-transform]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    prompt: |
+      `lr = LogisticRegression(featuresCol='features', labelCol='tip_level')` and `lr_model = lr.fit(train_v)`.
+      Which line gives a DataFrame with a `prediction` column for every row of `test_v`?
+    options:
+      - '`lr_model.transform(test_v)`'
+      - '`lr.predict(test_v)`'
+      - '`lr_model.predict(test_v)`'
+      - '`lr.transform(test_v)`'
+    answer: 0
+    optionFeedback:
+      '1': 'The estimator has no predict method: AttributeError.'
+      '2': 'A fitted model''s predict takes one features vector. On a DataFrame the real run failed: "Dataset cannot be cast to class ... Vector".'
+      '3': 'The unfitted estimator cannot transform; fit it first.'
+    explanation: 'Fit the estimator, then score the DataFrame with the model''s `transform`, which adds rawPrediction, probability and prediction.'
+
+  - id: exam-transform-id
+    type: code-fill
+    skills: [fit-transform, pipelines]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    lang: text
+    prompt: Identify the missing word.
+    code: |
+      fit returns a new object; for a Pipeline it is a __BLANK_1__, whose stages are all fitted.
+    blanks:
+      '1': { accept: [PipelineModel, pipelinemodel, 'Pipeline Model'], hint: 'P…' }
+    explanation: '`Pipeline.fit` returns a `PipelineModel`, a transformer holding the fitted stages.'
+
+  - id: exam-columns
+    type: case
+    skills: [prob-columns, tree-models]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      One test row of a 3-class logistic regression has `rawPrediction` $= [{=z0}, {=z1}, {=z2}]$ (classes 0, 1, 2).
+      For the same row, a `RandomForestClassifier` with `numTrees={=T}` gives `rawPrediction` $= [{=v0}, {=v1}, {=v2}]$.
+    parts:
+      - type: numeric
+        prompt: Which class does logistic regression predict? (0, 1 or 2)
+        answer: { var: predZ, tol: 0 }
+      - type: numeric
+        prompt: Its `probability` for that class, to 3 decimal places.
+        answer: { var: pTop, tol: 0.002 }
+        hints: ['Softmax: e to each score, divided by the sum.']
+      - type: numeric
+        prompt: The forest's `probability` for its predicted class, to 2 decimal places.
+        answer: { var: pVote, tol: 0.006 }
+        hints: ['Divide the biggest raw value by the number of trees.']
+    hints: ['The prediction is the class with the biggest raw score.']
+    explanation: 'Logistic: class {=predZ}, $ {=expTop|4} / {=expSum|4} = {=pTop|3}$. Forest: class {=vTop}, $ {=rawVote} / {=T} = {=pVote|2}$.'
+
+  - id: exam-score
+    type: case
+    skills: [class-metrics]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      A 3-class tip model scored 15 test rows. Its confusion matrix (rows = true level, columns = prediction):
+
+      {=cmMd}
+    parts:
+      - type: numeric
+        prompt: '`MulticlassClassificationEvaluator(labelCol=''tip_level'', metricName=''accuracy'')`: what does it return? (3 decimal places)'
+        answer: { var: acc, tol: 0.002 }
+        hints: ['Diagonal over 15.']
+      - type: numeric
+        prompt: '`MulticlassClassificationEvaluator(labelCol=''tip_level'')` with no metricName: what does it return? (3 decimal places)'
+        answer: { var: wf1, tol: 0.002 }
+        hints: ['The default metric is f1: per-class F1, weighted by each class''s true count (row total).']
+    hints: ['Right guesses sit on the diagonal.']
+    explanation: 'Accuracy ${=correct}/15 = {=acc|3}$. F1 per class {=f1a|3}, {=f1b|3}, {=f1c|3} with weights {=s0}, {=s1}, {=s2}: weighted F1 {=wf1|3}.'
+
+  - id: exam-chance
+    type: case
+    skills: [chance-baseline]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      The labelled data has {=c0}, {=c1} and {=c2} rows of tip levels 0, 1 and 2. The model's test accuracy is
+      {=acc|3}. The team keeps a model only if its test accuracy is at least 1.25 × PCC.
+    parts:
+      - type: numeric
+        prompt: PCC, to 3 decimal places.
+        answer: { var: pcc, tol: 0.002 }
+        hints: ['Each count over the total, squared, then added.']
+      - type: numeric
+        prompt: The bar, 1.25 × PCC, to 3 decimal places.
+        answer: { var: bar, tol: 0.002 }
+      - type: numeric
+        prompt: 'Enter 1 if the model is kept, 0 if not.'
+        answer: { var: verdictNum, tol: 0 }
+    hints: ['Compare the accuracy with the bar, not with PCC.']
+    explanation: 'PCC $= {=squareList} = {=pcc|3}$; bar {=bar|3}; accuracy {=acc|3} {=verdictWord} the bar.'
+
+  - id: exam-auc
+    type: case
+    skills: [class-metrics]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      A yes/no model scored 8 test trips (`tipped` = 1 means yes; score = `rawPrediction[1]`):
+
+      {=aucMd}
+    parts:
+      - type: numeric
+        prompt: How many (tipped, untipped) pairs are there?
+        answer: { var: aucPairsN, tol: 0 }
+      - type: numeric
+        prompt: What does `BinaryClassificationEvaluator(labelCol='tipped')` return? (3 decimal places)
+        answer: { var: auc, tol: 0.002 }
+        hints: ['Count the pairs where the tipped trip has the higher score.']
+    hints: ['The default metric is areaUnderROC.']
+    explanation: '{=wins} of the {=aucPairsN} pairs are ranked the right way round: AUC $= {=auc|3}$.'
+
+  - id: exam-evaluator-id
+    type: code-fill
+    skills: [class-metrics, regression-metrics]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    prompt: Identify the evaluator class for each job.
+    code: |
+      # accuracy of a 3-class tip_level model
+      __BLANK_1__(labelCol='tip_level', metricName='accuracy')
+      # RMSE of a fare model
+      __BLANK_2__(labelCol='total')
+    blanks:
+      '1': { accept: [MulticlassClassificationEvaluator], hint: 'M… (more than two classes)' }
+      '2': { accept: [RegressionEvaluator], hint: 'R…' }
+    explanation: 'Multiclass labels use `MulticlassClassificationEvaluator`; amounts use `RegressionEvaluator`, whose default metric is rmse.'
+
+  - id: exam-reg
+    type: case
+    skills: [regression-metrics]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      A fare model's test predictions:
+
+      {=regMd}
+    parts:
+      - type: numeric
+        prompt: '`RegressionEvaluator(labelCol=''total'').evaluate(pred)`, to 3 decimal places.'
+        answer: { var: rmse, tol: 0.002 }
+        hints: ['The default metric is rmse.']
+      - type: numeric
+        prompt: 'The same with `metricName=''mae''`, to 3 decimal places.'
+        answer: { var: mae, tol: 0.002 }
+      - type: numeric
+        prompt: 'The same with `metricName=''r2''`, to 3 decimal places.'
+        answer: { var: r2, tol: 0.002 }
+        hints: ['1 − SSE / SST, where SST uses the mean of the actual totals.']
+    hints: ['Work out each miss, actual minus predicted, first.']
+    explanation: 'SSE {=sse}, mean {=mean|2}, SST {=sst|2}: RMSE $= \sqrt{ {=sse}/5 } = {=rmse|3}$, MAE {=mae|3}, R² $= 1 - {=sse}/{=sst|2} = {=r2|3}$.'
+
+  - id: exam-load-mcq
+    type: mcq
+    skills: [save-load]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    prompt: |
+      `pipe_model = pipe.fit(train)` was saved with `pipe_model.write().overwrite().save('tip-model')`.
+      Another notebook must load it and run `transform(test)`. Which line works?
+    options:
+      - "`PipelineModel.load('tip-model')`"
+      - "`Pipeline.load('tip-model')`"
+      - "`LogisticRegressionModel.load('tip-model')`"
+      - "`spark.read.parquet('tip-model')`"
+    answer: 0
+    optionFeedback:
+      '1': 'The metadata names PipelineModel; Pipeline.load refuses it.'
+      '2': 'The folder holds a whole pipeline, not one stage; the class check fails.'
+      '3': 'That reads data files, not a model.'
+    explanation: 'Load with the class of the saved object. The real run of `Pipeline.load` on this folder failed with "Expected class name org.apache.spark.ml.Pipeline but found ... PipelineModel".'

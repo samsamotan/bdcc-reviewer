@@ -1,6 +1,6 @@
 schemaVersion: 1
 id: spark-ml-models
-version: 1.0.0
+version: 1.1.0
 title: 'Spark MLlib: Classification, Regression, Pipelines and Saving Models'
 shortTitle: ML models
 summary: |
@@ -71,4 +71,4 @@ objectives:
 authoring:
   generatedBy: Claude
   generatedAt: '2026-12-01'
-  notes: '2026-12-01: built from the Spark MLlib lab notebook (Classification and Regression, Pipelines, Saving and loading models) and the PCC technique of Assignment 3 Problem 2 (not its answer). Every Spark output a learner sees is a real PySpark 4.0.5 run (classic local[4], Python 3.12.3, Linux) copied by a build script into REAL in logic.js; the module''s fns recompute accuracy, weighted F1, AUC, PCC, RMSE, MAE, R², softmax probabilities, the tree''s predictions and the saved folder layout and match Spark exactly (examples checkReal). Lesson data: rides40, forty synthetic trips. The graded problems are not solved anywhere.'
+  notes: '2026-12-01: built from the Spark MLlib lab notebook (Classification and Regression, Pipelines, Saving and loading models) and the PCC technique of Assignment 3 Problem 2 (not its answer). Every Spark output a learner sees is a real PySpark 4.0.5 run (classic local[4], Python 3.12.3, Linux) copied by a build script into REAL in logic.js; the module''s fns recompute accuracy, weighted F1, AUC, PCC, RMSE, MAE, R², softmax probabilities, the tree''s predictions and the saved folder layout and match Spark exactly (examples checkReal). Lesson data: rides40, forty synthetic trips. The graded problems are not solved anywhere. 2026-12-01 (1.1.0): mock exam (exam.yaml): four problems, ten items, every answer from the module engine on one generated draw per attempt.'

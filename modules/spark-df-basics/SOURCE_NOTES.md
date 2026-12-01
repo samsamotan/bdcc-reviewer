@@ -142,3 +142,36 @@ Three quiz templates per session, used as the facilitator guide's "Session N che
 Wired as section `tryIt`: Session 1 check in `get-session` (nameerror-mcq) and `show-count` (action-multi, column-object-mcq); Session 2 check in `ddl-schema` (silent-null-mcq, two-ways-multi) and `limit-topandas` (topandas-mcq). The notebook's check cells (30, 65) point learners to these sections.
 - Session 1 check: `nameerror-mcq` (after a restart, `trips.count()` alone), `column-object-mcq` (what `trips["VendorID"]` gives), `action-multi` (which commands make Spark do the work).
 - Session 2 check: `two-ways-multi` (two ways to get number types), `silent-null-mcq` (NULL in every flag row, and why that is worse than an error), `topandas-mcq` (why `limit(10)` before `toPandas()`).
+
+## Revision 2026-12-01 (v1.3.0, exam audit)
+Audit of every learner-visible claim against the original notebook (cells 0–52) and real Spark, before the 2026-12-04 final exam.
+
+**New real runs.** Runtime: PySpark 4.0.5, **classic** Spark (not Spark Connect), `local[4]`, ANSI on, OpenJDK 17, Linux (WSL), shared recording harness, 2026-12-01. Lessons label them "PySpark 4.0.5" or "classic" wherever they are used. The existing Spark 4.0.1 Spark Connect outputs are unchanged, and no output text was pasted from the new runs: results are described in words or in code comments. Probes (scratch, outside the repo): `u11/probe1` (taxi12 rebuilt byte for byte from `DF_TAXI12_CSV`), `u11/probe2`, `u11/probe3`.
+- 4-column schema `"VendorID INT, PULocationID INT, fare_amount DOUBLE, store_and_fwd_flag INT"` on the 10-column lesson file: columns are filled by position, so `store_and_fwd_flag` holds the pickup zones (41, 97, 7, …), `PULocationID` and `fare_amount` are NULL, and `filter(isNotNull()).count()` = **12**, not 0.
+- Full 10-column schema in file order (decimals DOUBLE): flag INT → `isNotNull` count 0; flag STRING → 12.
+- A full StructType and the matching DDL string give equal schemas (`a.schema == b.schema` → True; printSchema identical; 12 NULL flags with INT).
+- `spark.createDataFrame(pd.DataFrame({"a": [1, 4], "b": [2, 5], "c": [3, 6]})).show()` prints the 2-row a/b/c table of original cell 48.
+- Classic read timing: `spark.read.csv(header=True)` runs 1 job in the read cell, `inferSchema=True` runs 2; `.columns` afterwards runs 0; a missing path raises `[PATH_NOT_FOUND]` on the read line. (On Spark Connect, the 4.0.1 runs, the read cell returns at once and reads nothing.)
+- FAILFAST on classic: `count()` returns the row count, `show()` fails (same as Spark Connect).
+- A text column with the value `"1,250"`: inferSchema keeps it `string`; the `describe` mean (172.0) skips it because it cannot be cast.
+
+**Fixes (factual or ambiguous).**
+- Quiz `schema-find-error`: the schema listed 4 of the 10 columns, so (real run above) the count was 12, not 0, and the item contradicted the module's own "by position" rule. It now uses the full 10-column schema in file order, and the filter uses `trips.store_and_fwd_flag.isNotNull()` (no `F`, which this module never imports). The prompt now says it counts trips whose flag holds a value, which removes the "flagged = Y" ambiguity, and the explanation gives the real counts (0, then 12).
+- Quiz `transfer-describe` variant: min "1,250" → "1250". With a thousands comma, neither inferSchema nor a DOUBLE schema makes the value a number, so the keyed fix did not fix it.
+- FAILFAST wording (fail-loudly takeaway, `failfast-mcq` explanation): "the first action" → "the first action that converts the values, such as `show()`", because the scene itself shows `count()` (an action) returning 12.
+- Read timing is now stated as Spark Connect behaviour, with the classic contrast: math-code `read-csv` step and link, application atScale "What each read costs", `action-multi` feedback, `lazy-read-two-tier` feedback, and the fail-loudly predict explanation. "Reads no trips yet" holds on both; "reads nothing" holds only on Spark Connect.
+- `toPandas()` and the driver: the lessons said only "with Spark Connect your notebook is not the driver". The original lab (cell 40) says the rows go to the driver, which is right for classic Spark, where the notebook's Python is the driver. Both are now stated (limit-topandas summary and step, glossary `pandas` long).
+- Glossary: `csv`, `volume` and `parameter` had no `related` links (lint); now linked.
+
+**Notebook content that was missing (added).**
+- Cell 1, the cluster manager (Standalone, YARN, Kubernetes): new term `cluster-manager`, defined in a new `kitchen` beat; quiz `cluster-manager-mcq` (its variant asks what `local[*]` means).
+- Cells 5–6, local mode (`local[*]`: driver and executor work in one JVM, one thread per core): a second new `kitchen` beat and the `get-session` step 3 narration.
+- Cells 11–13 and 19, partitions and why rows have no fixed order: new term `partition`, defined in a new `show-and-count` beat (the old beat was split so each stays under 60 words); `show-count` pitfall; quiz `partition-order-mcq`. `rdd.getNumPartitions()` itself stays cut (Spark Connect has no RDD API).
+- Cells 31–33, StructType/StructField: `ddl-schema` extraCode (all 10 lesson columns, flag STRING), a pitfall on partial or out-of-order schemas, and quiz `structtype-mcq`.
+- Cell 43, "no `shape`": `show-count` pitfall. Cell 40, "no slicing, `loc` or `iloc`": `limit-topandas` pitfall and glossary `pandas` long.
+- Cells 46–48, `spark.createDataFrame(pdf)`: `limit-topandas` extraCode and quiz `create-dataframe-mcq`.
+- Still cut on purpose: `monotonically_increasing_id` (cells 20–21) and Arrow (cell 41).
+
+**Checked and correct (no change).** Kitchen roles and the count plan; NameError and run order; header and no-header counts (12/13, `_c0`…); show/truncate/vertical; Column objects and `type()`; printSchema, dtypes and the inferSchema order; INT flag → NULL and the ANSI `[CAST_INVALID_INPUT]` on `== "Y"`; fare INT → 4 NULLs; describe count, mean, sample stddev and text min/max ("10.5"/"8.5"); summary percentiles; every other quiz key.
+
+**Lesson multiple choice.** No predict gate or application decision was added or reordered, so the 4/4/4/5 spread of correct positions still holds. The new quiz-bank mcqs are shuffled by the site.

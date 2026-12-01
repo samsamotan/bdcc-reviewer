@@ -838,8 +838,8 @@ templates:
     tags: [intuition]
     lessonRef: { tab: intuition, id: shopping-list }
     prompt: |
-      `pu = trips.select("PULocatonID")` runs with no error, although the name is misspelled.
-      Why, and where will the error appear?
+      In your Databricks notebook (Spark Connect), `pu = trips.select("PULocatonID")` runs with no error, although
+      the name is misspelled. Why, and where will the error appear?
     options:
       - '`select` only adds a step to the plan. Spark checks the name at the first action, such as `pu.show()`.'
       - 'Spark fixes small spelling mistakes by itself, so there will be no error.'
@@ -857,7 +857,7 @@ templates:
       [[lazy-evaluation|lazy evaluation]]. On [[spark-connect|Spark Connect]] the names are checked when an
       [[action]] such as `pu.show()` sends the plan, and that line raises the error.
     variants:
-      - prompt: '`zones = trips.select("DOLocatoinID")` (misspelled) runs without error. Which later line shows the AnalysisException?'
+      - prompt: 'On Spark Connect, `zones = trips.select("DOLocatoinID")` (misspelled) runs without error. Which later line shows the AnalysisException?'
         options:
           - The first action on it, such as `zones.count()`
           - The select line, when run a second time
@@ -869,9 +869,9 @@ templates:
           2: Spark does check names, at the action.
           3: Imports have nothing to do with column names.
         explanation: The bad name waits in the plan until an action runs it.
-      - prompt: 'Why can a typo in a `filter` line produce an error that points at a `show()` line several cells later?'
+      - prompt: 'On Spark Connect (Databricks), why can a typo in a `filter` line produce an error that points at a `show()` line several cells later?'
         options:
-          - Transformations are lazy; Spark checks the plan only when the action runs
+          - Transformations are lazy; Spark Connect checks the plan only when the action runs
           - show() is where all filters are written
           - Python reorders cells before running them
           - Errors are always reported on the last line of the notebook
@@ -920,7 +920,7 @@ templates:
     difficulty: 2
     tags: [intuition]
     lessonRef: { tab: intuition, id: shopping-list }
-    prompt: Put these events in the order they happen.
+    prompt: In your Databricks notebook (Spark Connect), put these events in the order they happen.
     items:
       - '`pu = trips.select("PULocatonID")` adds a step to the plan'
       - '`type(pu)` prints DataFrame, still with no error'
@@ -941,8 +941,8 @@ templates:
     generator: lazyLineQ
     lessonRef: { tab: intuition, id: shopping-list }
     prompt: |
-      Each line below is its own [[cell]], run from top to bottom. One column name is misspelled.
-      Which cell raises the error?
+      Each line below is its own [[cell]], run from top to bottom in your Databricks notebook (Spark Connect). One
+      column name is misspelled. Which cell raises the error?
     show:
       - { id: t, widget: Text, props: { body: '{=cells}' } }
     answer: { var: answer, tol: 0 }
@@ -961,7 +961,8 @@ templates:
     tags: [code]
     lessonRef: { tab: math-code, id: lazy-plan }
     prompt: |
-      Each line is run on its own, before any action. Which one raises an error **on that very line**?
+      In your Databricks notebook (Spark Connect), each line is run on its own, before any action. Which one raises
+      an error **on that very line**?
     options:
       - '`g = trips.groupBy("PULocatonID")`'
       - '`pu = trips.select("PULocatonID")`'
@@ -975,9 +976,50 @@ templates:
     hints:
       - Most commands only write into the plan. A few need the list of column names straight away.
     explanation: |
-      `groupBy("name")` looks the name up in the column list at once, so the misspelling fails on that line. In the
-      real runs, `select`, `filter` and `orderBy` with the same misspellings raised nothing until an [[action]] such as
-      `show()` or `count()`.
+      On [[spark-connect|Spark Connect]], `groupBy("name")` looks the name up in the column list at once, so the
+      misspelling fails on that line. In the real runs, `select`, `filter` and `orderBy` with the same misspellings
+      raised nothing until an [[action]] such as `show()` or `count()`. Classic Spark is the other way round: the
+      `select`, `filter` and `orderBy` lines raise at once, and `groupBy` waits for its summary.
+
+  - id: classic-vs-connect-mcq
+    type: mcq
+    skills: [lazy-eval]
+    difficulty: 2
+    tags: [code]
+    lessonRef: { tab: intuition, id: shopping-list }
+    prompt: |
+      The original lab ran classic Spark on one computer (`.master("local[*]")`), not Spark Connect. There a cell runs
+      `pu = trips.select("PULocatonID")` (misspelled), and a later cell runs `pu.show()`. What happens?
+    options:
+      - 'The `select` line itself raises the AnalysisException, before any data is read'
+      - 'The `select` line runs; the error appears at `pu.show()`, as on Spark Connect'
+      - 'Classic Spark fixes the spelling and prints `PULocationID`'
+      - 'The `select` line reads the whole file, then raises'
+    answer: 0
+    optionFeedback:
+      '1': 'That is Spark Connect''s timing. Classic Spark checks the names of each transformation on its own line (real run, PySpark 4.0.5).'
+      '2': 'No Spark fixes spellings; both raise an AnalysisException with a "Did you mean" list.'
+      '3': 'Checking a name needs only the column list. The failing select ran no job: nothing was read.'
+    hints:
+      - Lazy means the work waits for an action. Does checking a name need any work on the data?
+    explanation: |
+      Both kinds of Spark are lazy about the work: no data is read before an [[action]]. They differ in when they check
+      names. Classic Spark analyses each [[transformation]] as you write it, so a misspelled `select`, `filter` or
+      `orderBy` fails on its own line, and `groupBy("PULocatonID")` fails at its summary, `.count()`.
+      [[spark-connect|Spark Connect]] (Databricks) waits until an action or a look at the columns.
+    variants:
+      - prompt: 'On classic Spark, which of these lines raises the misspelling error **on its own line**?'
+        options:
+          - 'big = trips.filter(F.col("fare_amt") > 10)'
+          - 'g = trips.groupBy("PULocatonID")'
+          - 'from pyspark.sql import functions as F'
+          - 'n = 5'
+        answer: 0
+        optionFeedback:
+          1: 'On classic Spark, `groupBy` waits; its summary, such as `.count()`, raises (real run). On Spark Connect it is the other way round.'
+          2: An import names no column.
+          3: No column is named here.
+        explanation: 'Classic Spark checks a transformation''s column names on its own line: the misspelled filter fails at once.'
 
   - id: case-insensitive-mcq
     type: mcq
@@ -1312,8 +1354,9 @@ templates:
     generator: debugChainQ
     lessonRef: { tab: math-code, id: lazy-plan }
     prompt: |
-      A classmate runs these five [[cell|cells]] from top to bottom on the {=k} trips below. One column name is
-      misspelled. Find where Spark complains, then work out what the fixed notebook prints.
+      A classmate runs these five [[cell|cells]] from top to bottom on the {=k} trips below, in a Databricks notebook
+      (Spark Connect). One column name is misspelled. Find where Spark complains, then work out what the fixed
+      notebook prints.
     show:
       - { id: c, widget: Code, props: { source: '@code', lang: python } }
       - { id: t, widget: Text, props: { body: '{=table}' } }
@@ -1419,7 +1462,7 @@ templates:
     difficulty: 2
     tags: [code]
     lessonRef: { tab: intuition, id: filter-conditions }
-    prompt: This script should count the tipped trips over ₱500 per zone, but it stops with an error. Click the line that causes it.
+    prompt: This script should count the tipped trips with a fare over 500 dollars per zone, but it stops with an error. Click the line that causes it.
     steps:
       - 'from pyspark.sql import functions as F'
       - 'big = trips.filter(F.col("fare_amount") > 500 and F.col("tip_amount") > 0)'
@@ -1442,20 +1485,20 @@ templates:
     tags: [intuition]
     lessonRef: { tab: intuition, id: shopping-list }
     prompt: |
-      Line 3 of a notebook cell is `pu = trips.select("PULocatonID")` (misspelled). Line 7 is `pu.show()`. Which line does
-      the AnalysisException point to?
+      In a Databricks notebook (Spark Connect), line 3 of a cell is `pu = trips.select("PULocatonID")` (misspelled).
+      Line 7 is `pu.show()`. Which line does the AnalysisException point to?
     options: ['Line 7, the `show()`', 'Line 3, the `select`', 'Neither; Spark silently returns an empty column']
     answer: 0
     reasons:
-      - Transformations only add to the plan; Spark checks the plan when an action runs
+      - Transformations only add to the plan; Spark Connect checks the plan when an action runs
       - Spark checks each line as soon as Python runs it
       - Misspelled columns are filled with nulls
     reasonAnswer: 0
     optionFeedback:
-      1: '`select` is a transformation, so it only records a step. Nothing is checked yet.'
+      1: '`select` is a transformation, so on Spark Connect it only records a step. (Classic Spark would raise on line 3.)'
       2: Spark does check names, and fails loudly with a "Did you mean" list.
     reasonFeedback:
-      1: That's how plain Python behaves, but Spark transformations are lazy.
+      1: That is how classic Spark behaves, not Spark Connect, where transformations only add to the plan.
       2: Spark raises an AnalysisException for unknown columns; it doesn't invent nulls.
     hints: [Which of the two lines is an action?]
     explanation: With lazy evaluation the bad name sits in the plan until `show()` sends it, so the traceback lands on the `show()` line even though the typo is on line 3.
@@ -1466,18 +1509,19 @@ templates:
     difficulty: 2
     tags: [intuition]
     lessonRef: { tab: intuition, id: shopping-list }
-    prompt: A teammate says "my `filter` line is fine because it ran without an error". Explain why that doesn't prove anything in PySpark, and what to do instead.
+    prompt: A teammate on Databricks (Spark Connect) says "my `filter` line is fine because it ran without an error". Explain why that doesn't prove anything there, and what to do instead.
     model: |
-      `filter` is a **transformation**: it only adds a step to the plan, so running it checks nothing. Spark checks and runs the
-      plan when an **action** (`show`, `count`, `collect`) asks for a result, so an error from the filter will appear on that
-      later line. To test a step, put a small action right after it, such as `.show(5)` or `.count()`.
+      `filter` is a **transformation**: it only adds a step to the plan. On Spark Connect running it checks nothing. Spark
+      checks and runs the plan when an **action** (`show`, `count`, `collect`) asks for a result, so an error from the filter
+      will appear on that later line. To test a step, put a small action right after it, such as `.show(5)` or `.count()`.
+      (Classic Spark would have checked the filter's column names on its own line, but it still computes nothing there.)
     checklist:
       - filter is a transformation, which only adds to the plan
-      - Nothing is checked or computed until an action runs
+      - On Spark Connect nothing is checked or computed until an action runs
       - The error then appears on the action's line, not the filter's
       - Test a step by adding an action such as show(5) or count() right after it
     hints: [What's the difference between a transformation and an action?]
-    explanation: Lazy evaluation delays all checking to the action, so "it ran" only means "it was added to the plan".
+    explanation: On Spark Connect, lazy evaluation delays the checking to the action, so "it ran" only means "it was added to the plan".
 
   # ------------------------------------------------------------------ transfer (new settings, several scenarios each)
   - id: transfer-read-error

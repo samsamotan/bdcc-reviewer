@@ -74,11 +74,12 @@
 
 ## Skill map
 - s3-storage: concepts 1–2; scene bucket-and-keys; sections s3-uri, list-prefix.
-- iam-identities: 4–6; scene who-gets-in; (no section of its own; quizzes).
+- iam-identities: 4–6; scene who-gets-in; section policy-eval (shared: policies attached through a group).
 - policy-eval: 5; scene policy-verdict; section policy-eval.
 - access-keys: 6–9; scene keys-and-configure; section profile-files.
 - credential-chain: 9–10; scene who-signs; section cred-chain.
 - s3a-setup: 10; scene spark-needs-a-jar; sections hadoop-aws-version, spark-hadoop-prefix.
-- s3a-read: 10 + assignment technique; scene spark-needs-a-jar, reading-ms-time; (quizzes).
+- s3a-read: 10 + assignment technique; scene spark-needs-a-jar; section hadoop-aws-version (shared, with its real read errors).
+- Generator rule (code review): boto3 chain questions never draw an AWS_PROFILE naming a missing profile, because boto3 and the CLI then stop with ProfileNotFound instead of moving down the chain.
 - epoch-hour: assignment technique; scene reading-ms-time; section epoch-hour.
 - hdfs-emr: 11; scene hdfs-on-emr; section hdfs-permission.

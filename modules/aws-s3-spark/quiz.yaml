@@ -569,12 +569,11 @@ templates:
     tags: [code]
     code: true
     lessonRef: { tab: math-code, id: spark-hadoop-prefix }
-    prompt: 'Build the lecture''s set-up for reading S3 from Spark on Jojie (Spark with Hadoop 3.4.1). Two lines do not belong.'
+    prompt: 'Build a minimal set-up that lets Spark on Jojie (Hadoop 3.4.1) load the S3A connector with the default profile. Two lines do not belong.'
     items:
       - "os.environ['AWS_PROFILE'] = 'default'"
       - 'spark = (SparkSession.builder.master("local[*]")'
       - '    .config("spark.jars.packages", "org.apache.hadoop:hadoop-aws:3.4.1")'
-      - '    .config("spark.hadoop.fs.s3a.aws.credentials.provider", "com.amazonaws.auth.profile.ProfileCredentialsProvider,org.apache.hadoop.fs.s3a.AnonymousAWSCredentialsProvider")'
       - '    .getOrCreate())'
     distractors:
       - '    .config("fs.s3a.aws.credentials.provider", "com.amazonaws.auth.profile.ProfileCredentialsProvider")'
@@ -895,7 +894,7 @@ templates:
     hints:
       - 'Check the admin group first, then owner, then group, then everyone else; use only the first that applies.'
       - 'Mode is three triples: owner, group, other. Writing needs a `w` in the triple that applies.'
-    explanation: 'HDFS checks the admin group, then owner, then group, then other. Here the {=via} applies (bits `{=bits}`), so livy {=allowedWord} write.'
+    explanation: 'HDFS checks the admin group, then owner, then group, then other, and uses the first that applies. {=whyMd}'
 
   # =====================================================================================
   # The whole pipeline

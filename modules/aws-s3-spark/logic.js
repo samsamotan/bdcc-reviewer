@@ -763,10 +763,11 @@ export default function register(sdk) {
 
   // --- credential chains
   function randomCtx(rng) {
+    const s3aKeys = rng.bool(0.3);
     return {
       params: rng.bool(0.15), envKeys: rng.bool(0.35), awsProfile: rng.pick(['default', 'default', 'lab']),
       credProfiles: rng.pick([[], ['default'], ['default', 'lab'], ['lab']]), configKeyProfiles: [],
-      container: false, instanceRole: rng.bool(0.4), s3aKeys: rng.bool(0.3), s3aSession: rng.bool(0.15), bucketPublic: rng.bool(0.5),
+      container: false, instanceRole: rng.bool(0.4), s3aKeys, s3aSession: s3aKeys && rng.bool(0.4), bucketPublic: rng.bool(0.5),
     };
   }
   function ctxMd(ctx) {
@@ -774,7 +775,7 @@ export default function register(sdk) {
     return [
       '- Keys passed in the code: ' + yes(ctx.params),
       '- `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` set: ' + yes(ctx.envKeys),
-      '- `AWS_PROFILE`: `' + ctx.awsProfile + '`',
+      '- `AWS_PROFILE`: ' + (ctx.awsProfile === 'default' ? 'not set (so the profile is `default`)' : '`' + ctx.awsProfile + '`'),
       '- Sections in `~/.aws/credentials`: ' + (ctx.credProfiles.length ? ctx.credProfiles.map((p) => '`[' + p + ']`').join(', ') : 'no file'),
       '- Running on an instance with an IAM role: ' + yes(ctx.instanceRole),
       '- `fs.s3a.access.key` / `fs.s3a.secret.key` set: ' + yes(ctx.s3aKeys),
@@ -785,6 +786,8 @@ export default function register(sdk) {
     for (;;) {
       const chainName = difficulty === 1 ? 'boto3' : rng.pick(['boto3', 's3aDefault']);
       const ctx = randomCtx(rng);
+      // boto3 and the CLI stop with ProfileNotFound when AWS_PROFILE names a profile that does not exist; never draw it.
+      if (chainName === 'boto3' && ctx.awsProfile !== 'default' && !ctx.credProfiles.includes(ctx.awsProfile)) continue;
       const r = resolveChain({ chain: chainName, ctx });
       const avail = r.tried.length ? CHAINS[chainName].map((p, i) => (hasCreds(p, ctx) ? i + 1 : 0)).filter(Boolean) : [];
       if (!r.winner || r.winner < 2 || avail.length < 2) continue;
@@ -818,7 +821,7 @@ export default function register(sdk) {
       const conf = rng.sample(CONF_POOL, difficulty === 1 ? 5 : 7);
       const r = sparkToHadoop({ conf });
       const sparkLeft = r.total - r.count;
-      const mentionsS3 = conf.filter(([k, v]) => /s3/.test(k + v)).length;
+      const mentionsS3 = conf.filter(([k, v]) => /s3|aws/.test(k + v)).length;
       const vals = [r.count, r.total, sparkLeft, mentionsS3];
       if (r.count < 1 || new Set(vals).size < 4) continue;
       return {
@@ -893,7 +896,10 @@ export default function register(sdk) {
       const inode = { path: rng.pick(['/user/hadoop/out', '/data/crawl', '/tmp/results']), owner: rng.pick(['hdfs', 'hadoop', 'livy']), group: rng.pick(['hadoop', 'hdfsadmingroup', 'analysts']), mode: rng.pick(['rwxr-xr-x', 'rwxrwxr-x', 'rwxrwxrwx', 'rwxr-x---', 'r-xrwxr-x']) };
       const r = hdfsCanWrite({ user: 'livy', groups, inode });
       return {
-        vars: { groupsMd: groups.map((g) => '`' + g + '`').join(', '), path: inode.path, owner: inode.owner, group: inode.group, mode: inode.mode, via: r.via, bits: r.bits || 'none', allowedWord: r.allowed ? 'can' : 'cannot' },
+        vars: { groupsMd: groups.map((g) => '`' + g + '`').join(', '), path: inode.path, owner: inode.owner, group: inode.group, mode: inode.mode, via: r.via,
+          whyMd: r.via === 'superuser group'
+            ? 'livy is in `hdfsadmingroup`, so no bits are checked and livy can write.'
+            : 'The ' + r.via + ' triple applies (`' + r.bits + '`), so livy ' + (r.allowed ? 'can' : 'cannot') + ' write.' },
         options: ['Yes: `livy` is in the HDFS admin group, so no bits are checked', 'Yes, through the **owner** bits', 'Yes, through the **group** bits', 'Yes, through the **other** bits', 'No: the bits that apply to `livy` have no `w`'],
         answer: r.answerIdx,
       };

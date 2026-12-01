@@ -17,7 +17,7 @@
   The notebook's own builder is `master('local[*]')`. Spark 4.0 is the course's era (the SQL notebook's tracebacks
   show `py4j-0.10.9.9` and Python 3.12).
 - Text that depends on the version: error classes and messages (`FIELD_NOT_FOUND`, `USER_RAISED_EXCEPTION`,
-  `FAILED_EXECUTE_UDF`) are Spark 4.0.5's. Stage uids (`StringIndexer_ab6461a7553e`) and file names
+  `FAILED_EXECUTE_UDF`) are Spark 4.0.5's. Stage uids (`StringIndexer_<random hex>`) and file names
   (`part-00000-<uuid>-c000.txt`) are random per run; the module shows them but never asks about them.
 
 ## Real runs (how every learner-visible output was made)

@@ -10,7 +10,7 @@ terms:
   - id: feature
     term: feature
     aka: [features, input feature, featuresCol]
-    short: One measured fact about a case that the model reads, such as temperature, age or one pixel's brightness.
+    short: One measured fact about a case that the model reads, such as a trip's distance, passengers or pickup hour.
     long: |
       Spark models read all features from one vector column, named by `featuresCol` (default `features`). Here the
       vector holds a trip's distance, passengers and pickup hour, glued together by `VectorAssembler`.
@@ -92,7 +92,7 @@ terms:
   - id: classifier
     term: Classifier
     aka: [classification model]
-    short: A program that learns from past examples and then sorts each new case into one group, such as "stays" or "drops out".
+    short: A model that learns from past examples and then sorts each new case into one group, such as "no tip", "small tip" or "big tip".
     long: Here every classifier sorts a trip into a tip level, 0, 1 or 2. Examples are [[logistic-regression]], [[decision-tree|decision trees]] and [[random-forest|forests]].
     related: [logistic-regression, prediction]
   - id: logistic-regression
@@ -117,7 +117,7 @@ terms:
   - id: logit
     term: logit
     aka: [raw score, logits]
-    short: A raw class score from the last layer, before it is turned into a probability; the loss function does that step.
+    short: A raw score for one class, of any size and sign, before it is turned into a probability.
     long: In Spark's logistic regression the [[raw-prediction]] scores play this role.
     related: [raw-prediction]
   - id: softmax
@@ -132,7 +132,7 @@ terms:
   - id: predicted-probability
     term: Predicted probability
     aka: [probability, probability column]
-    short: The model's answer as a chance from 0 to 1. P(benign) = 0.34 means "34% likely to be harmless".
+    short: The model's answer as a chance from 0 to 1 for each class; 0.48 for "small tip" means 48% likely.
     long: Spark writes one probability per class in the `probability` column; they add up to 1.
     related: [softmax, raw-prediction]
   # ---------------------------------------------------------------- trees (scene trees-vote)
@@ -187,7 +187,7 @@ terms:
   - id: f1
     term: F1 score
     aka: [F1]
-    short: One number that combines precision and recall. It stays close to the weaker of the two, so both must be good.
+    short: One number per class that is high only if guesses of that class are usually right and most cases of it are caught.
     formula: '\frac{2PR}{P + R}'
     long: Spark computes one F1 per class and then the [[weighted-f1]] over the classes.
     related: [weighted-f1]
@@ -203,7 +203,7 @@ terms:
   - id: roc-auc
     term: ROC-AUC
     aka: [AUC, areaUnderROC]
-    short: A score from 0.5 (random) to 1 (perfect) for how well the model ranks real cases above normal ones, at any threshold.
+    short: A score from 0.5 (random) to 1 (perfect) for how well a yes/no model ranks tipped trips above untipped ones.
     formula: '\frac{\text{wins} + \tfrac12 \text{ties}}{n_{+}\, n_{-}}'
     long: |
       `BinaryClassificationEvaluator` computes it from [[raw-prediction]]: the share of (tipped, not tipped) pairs
@@ -219,7 +219,7 @@ terms:
   - id: majority-class
     term: Majority class
     aka: [majority]
-    short: The big, common group in the data, like learners who stay in school or normal payments.
+    short: The biggest group in the data, like the trips with no tip; always guessing it is right as often as it is common.
     long: Always guessing it scores its share as [[accuracy]]. Here that is "no tip", 18 of 40 trips.
     related: [proportional-chance-criterion]
   - id: proportional-chance-criterion
@@ -248,7 +248,7 @@ terms:
   - id: mae
     term: MAE
     aka: [mean absolute error]
-    short: The average size of the forecast misses, ignoring sign, in the series' own units.
+    short: The average size of the misses, ignoring whether they are too high or too low, in the target's own units.
     formula: '\tfrac1n \sum |y - \hat y|'
     related: [rmse]
   - id: r-squared

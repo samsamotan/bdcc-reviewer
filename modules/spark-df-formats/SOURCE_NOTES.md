@@ -199,3 +199,18 @@ Applied the cross-cutting lessons of docs/LEARNER_REVIEW_2026-10-05.md (X1-X11) 
   2. The lab server's Parquet copy (`part.0.parquet` … written in 2018) stores the ids as doubles: cell 92 prints `74.0|167207`, cell 90 max `265.0`, cell 94 `VendorID 2.0`. The harness copy stores ints. Its count is 2,706,150 (the test's DESIRED), not 2,705,926 (already logged above).
 - **Changes:** math-code `csv-vs-parquet` link `allcols` now says the 17 columns are this Spark 4.0 run's and that the lab server's output also lists the timestamps; a new pitfall says printouts differ across Spark versions and copies (timestamps in describe(), `74.0`/`265.0`). The Choice label "a summary of 17 columns" is kept, because the chart beside it is the Spark 4.0 run, where 17 is right. No recorded output was changed.
 - **Not changed:** intuition `same-question-two-files` beat 2 still says the Parquet read kept `int`; true for the harness copy shown on stage. The student timing table (cell 95: describe().toPandas() 22.0 s vs 28.4 s, Parquet slower; others 3–5.5× faster) agrees in direction with the module's timings and is not used.
+
+## Revision 2026-12-01 (v1.3.0, mock exam)
+- `exam.yaml`: "Final mock: Parquet, groups and nested JSON", 40 min, 100 points, mixed like the BDCC final (2026-12-04): five case problems worked by hand from generated tables, plus an MCQ (restart) and identification. No `coding` section.
+- One generator, `examQ`, calls `examData(rng)` first and returns `storyKey` (FNV hash of the trips, events and file counts). The story and all seven exam templates (`exam-fmt-*`) use it.
+  - **Data per seed:** 8 trips (vendor, pickup zone from 7, 41, 74, 75, 97, 166, 236, drop-off, fare), 7 events (type, `actor.login`, `repo.name`, `payload.commits` as NULL, an empty list or 1–3 commits) and three file sizes.
+  - **Redraws:** the untyped-CSV max must differ from the numeric max, the asked zone must have ≥ 2 trips, and its mean must differ from the all-trips mean. The pair count must differ from both the trip count and the zone count. Explode rows must differ from the push count, and there must be an empty commit list. The asked repository's stars must differ from its event count.
+- **Rules and their evidence (truth keys in this file):**
+  - partitionBy makes one folder per value, and the read-back puts the split column last: m3.write.*, m3x.write_pu.*.
+  - Values read under pruning follow the module's values-read model (as in partitionQueryQ), not a Spark output.
+  - The untyped CSV max compares text: p1.csv.describe_pu.
+  - Group counts, `first()` and means: m3.top_pair.*, m3.mean_alias.show.
+  - Dot-path names and explode dropping NULL or empty lists: m3.gh8.*.
+  - The count over files is the sum of the per-file counts: full.gh.file_path_counts.
+  - The restart NameError: m3.restart.cell92.
+- No graded answer (Problems 2, 3, 5) appears: the questions use generated tables, and the asks differ from the problems' deliverables.

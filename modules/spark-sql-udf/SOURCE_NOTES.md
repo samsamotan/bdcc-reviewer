@@ -115,3 +115,16 @@
 - Problem 9: "and the words that doesn't have it" means rows (lines), not words.
 - Problem 2: the filled-in solution's docstring itself notes that the z-score's mean and standard deviation are per batch, so its test values depend on the batch size (not an error, but worth knowing).
 - Closest to a graded solution: the `v2.years` cell on stage (SUBSTRING -4, GROUP BY 1) differs from Problem 10 in what COUNT(DISTINCT) counts (countries, not users) and in its ORDER BY. Kept, because the technique cannot be shown otherwise; listed as a decision in the PR.
+
+## Revision 2026-12-01 (v1.2.0, mock exam)
+- `exam.yaml`: "Final mock: UDFs, pandas UDFs and SQL on trips and tweets", 40 min, 100 points, mixed like the BDCC final (2026-12-04): four "predict what Spark returns" case problems, worked by hand, then MCQ and identification. No `coding` section (PySpark cannot run in the browser).
+- One generator, `examQ`, calls `examData(rng)` first and returns `storyKey` (FNV hash of the drawn trips, tweets and choices). The story and all six exam templates (`exam-sql-*`) use it.
+  - **Data per seed:** 7 trips (pickup hour 08/09, zone, distance, fare in halves so a doubled fare is whole) and 7 tweets (country or NULL, 0–3 hashtags, account year).
+  - **Redraws** keep the misconceptions apart. The batch mean must differ from the all-trips mean by ≥ 0.05. The asked hour must repeat a zone. The asked country must have an empty list. At least one country must lose all its rows to EXPLODE. The asked year must include a NULL country.
+- **Rules and their evidence:**
+  - Problem 1 (return types) uses the PySpark 4.3 recordings (REAL `udf.*`, `ar.*`), and its prompt says so.
+  - Problem 2 (per-batch `s.mean()`) matches the 4.0.5 runs `v2.center_udf` and `v2.center_batch5`.
+  - Problem 3 (EXPLODE in a subquery, then GROUP BY with NULL as a group) matches `v2.explode_country` (engine twin `tagsByCountry`).
+  - Problem 4 matches `v2.hour_list`, `v2.hour_sets` and `v2.years`.
+  - Problem 5: the raw-string trap (`v2.rlike_plain`), and identification of EXPLODE, COLLECT_SET, createOrReplaceTempView and spark.udf.register.
+- No graded notebook answer appears: the questions use generated tables, not the course data, and none asks a Problem 1–10 deliverable.

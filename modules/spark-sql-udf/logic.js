@@ -3935,6 +3935,118 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // MOCK EXAM (exam.yaml, added 1.2.0). One data draw per seed (examData), shared by the story
+  // and every exam template through examQ. Rules follow the lessons and the real runs:
+  // - return types: the PySpark 4.3 recordings (REAL udf.* / ar.*): pickle int -> NULL, Arrow int -> cast;
+  // - pandas UDF batches: s.mean() is the batch mean (REAL_405 v2.center_batch5, PySpark 4.0.5);
+  // - EXPLODE drops empty lists, GROUP BY keeps a NULL group (v2.explode_country, engine twin tagsByCountry);
+  // - COLLECT_SET drops repeats (v2.hour_sets), COUNT(DISTINCT) skips NULL (v2.years).
+  // ==========================================================================================
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+  }
+  const EX_ZONES = [7, 41, 74, 75, 97, 166];
+  const EX_TAGS = ['food', 'commute', 'Manila', 'summer', 'music', 'rain'];
+  const EX_CC = ['PH', 'US', 'JP', null];
+  function examData(rng) {
+    for (;;) {
+      const n = 7;
+      const trips = Array.from({ length: n }, (_, i) => ({
+        trip: i + 1, hour: rng.pick([8, 9]), min: rng.int(0, 59), zone: rng.pick(EX_ZONES),
+        dist: rng.int(4, 90) / 10, fare: rng.int(9, 60) / 2,
+      }));
+      const B = rng.pick([2, 3, 4]);
+      const nBatches = Math.ceil(n / B);
+      const tk = rng.int(1, n);
+      const bIdx = Math.floor((tk - 1) / B);
+      const batch = trips.slice(bIdx * B, bIdx * B + B);
+      const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
+      const batchMean = mean(batch.map((t) => t.dist));
+      const allMean = mean(trips.map((t) => t.dist));
+      const centerK = trips[tk - 1].dist - batchMean;
+      const centerAll = trips[tk - 1].dist - allMean;
+      if (batch.length < 2 || Math.abs(centerK - centerAll) < 0.05) continue;
+      // hour sets: an hour whose zones repeat
+      const H = rng.pick([8, 9]);
+      const zonesH = trips.filter((t) => t.hour === H).map((t) => t.zone);
+      const setH = [...new Set(zonesH)];
+      const zonesAll = new Set(trips.map((t) => t.zone)).size;
+      if (zonesH.length < 3 || setH.length === zonesH.length || zonesAll === setH.length || zonesAll === zonesH.length) continue;
+      // tweets
+      const tweets = Array.from({ length: 7 }, (_, i) => ({
+        tweet: i + 1, cc: rng.pick(EX_CC), tags: rng.sample(EX_TAGS, rng.pick([0, 0, 1, 1, 2, 3])), year: rng.pick([2015, 2016, 2018]),
+      }));
+      const rowsAll = tweets.reduce((s, t) => s + t.tags.length, 0);
+      const groupsOf = new Map();
+      tweets.forEach((t) => { if (t.tags.length) groupsOf.set(t.cc, (groupsOf.get(t.cc) || 0) + t.tags.length); });
+      const ccAll = new Set(tweets.map((t) => t.cc));
+      const lost = [...ccAll].filter((c) => !groupsOf.has(c));
+      // a target country with tags and at least one empty list; at least one country lost
+      const targets = [...groupsOf.keys()].filter((c) => c !== null && tweets.some((t) => t.cc === c && !t.tags.length) && tweets.filter((t) => t.cc === c).length !== groupsOf.get(c));
+      if (!lost.length || !targets.length || rowsAll === tweets.length) continue;
+      const X = rng.pick(targets);
+      // a year whose tweets include a NULL country, so COUNT(DISTINCT) < COUNT(*)
+      const years = [2015, 2016, 2018].filter((y) => {
+        const ts = tweets.filter((t) => t.year === y);
+        const d = new Set(ts.map((t) => t.cc).filter((c) => c !== null)).size;
+        return ts.length >= 2 && ts.some((t) => t.cc === null) && d !== ts.length;
+      });
+      if (!years.length) continue;
+      const Y = rng.pick(years);
+      return { trips, B, nBatches, tk, bIdx, batch, batchMean, allMean, centerK, centerAll, H, zonesH, setH, tweets, rowsAll, groupsOf, lost, X, Y };
+    }
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const hh = (h) => String(h).padStart(2, '0');
+    const tY = d.tweets.filter((t) => t.year === d.Y);
+    const distinctY = new Set(tY.map((t) => t.cc).filter((c) => c !== null)).size;
+    const distinctYNull = new Set(tY.map((t) => t.cc)).size;
+    const tX = d.tweets.filter((t) => t.cc === d.X);
+    const cc = (c) => (c === null ? 'NULL' : c);
+    const fareK = d.trips[d.tk - 1].fare;
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify([d.trips, d.tweets, d.B, d.tk, d.H, d.X, d.Y])),
+        nTrips: d.trips.length, nTweets: d.tweets.length,
+        tripsMd: mdTable(['trip', 'lpep_pickup_datetime', 'PULocationID', 'trip_distance', 'fare_amount'],
+          d.trips.map((t) => [t.trip, `2017-10-02 ${hh(t.hour)}:${hh(t.min)}:00`, t.zone, t.dist, t.fare])),
+        distMd: mdTable(['trip', 'trip_distance'], d.trips.map((t) => [t.trip, t.dist])),
+        tweetsMd: mdTable(['tweet', 'place.country_code', 'entities.hashtags', 'account year'],
+          d.tweets.map((t) => [t.tweet, cc(t.cc), '[' + t.tags.join(', ') + ']', t.year])),
+        // problem 1: return types (PySpark 4.3 recordings)
+        tk: d.tk, fareK, dbl: fareK * 2,
+        // problem 2: batches
+        B: d.B, nBatches: d.nBatches, batchTrips: d.batch.map((t) => t.trip).join(', '), batchDists: d.batch.map((t) => t.dist).join(' + '),
+        batchMean: d.batchMean, allMean: d.allMean, distK: d.trips[d.tk - 1].dist, centerK: d.centerK, centerAll: d.centerAll,
+        oneBatch: 1, nOverB: Math.floor(d.trips.length / d.B),
+        // problem 3: explode
+        rowsAll: d.rowsAll, X: d.X, countX: d.groupsOf.get(d.X), tweetsX: tX.length, partsX: tX.map((t) => t.tags.length).join(' + '),
+        nGroups: d.groupsOf.size, nCountries: new Set(d.tweets.map((t) => t.cc)).size, lost: d.lost.map(cc).join(', '),
+        groupsTxt: [...d.groupsOf.entries()].map(([c, n]) => `${cc(c)} ${n}`).join(', '),
+        lengths: d.tweets.map((t) => t.tags.length).join(' + '),
+        // problem 4: hours, sets, years
+        H: hh(d.H) + ':00', listH: d.zonesH.length, setH: d.setH.length, setTxt: '[' + d.setH.slice().sort((a, b) => a - b).join(', ') + ']',
+        zonesTxt: d.zonesH.join(', '), nZonesAll: new Set(d.trips.map((t) => t.zone)).size,
+        Y: d.Y, countY: tY.length, distinctY, distinctYNull, ccY: tY.map((t) => cc(t.cc)).join(', '),
+      },
+      misconceptions: [
+        { var: 'centerAll', feedback: 'That subtracts the mean of all trips. The pandas UDF only sees one batch, so `s.mean()` is that batch\'s mean.', for: 'centerK' },
+        { var: 'nOverB', feedback: 'Rows that do not fill a whole batch still travel, in one last smaller batch: round up.', for: 'nBatches' },
+        { var: 'nTweets', feedback: 'That counts tweets. EXPLODE makes one row per hashtag, and an empty list makes none.', for: 'rowsAll' },
+        { var: 'tweetsX', feedback: 'That counts the country\'s tweets, not its exploded rows.', for: 'countX' },
+        { var: 'nCountries', feedback: 'A country whose lists are all empty has no exploded row, so it never forms a group.', for: 'nGroups' },
+        { var: 'listH', feedback: 'That is COLLECT_LIST, which keeps repeats. COLLECT_SET keeps each zone once.', for: 'setH' },
+        { var: 'nZonesAll', feedback: 'That counts zones over every hour. GROUP BY makes one list per hour.', for: 'setH' },
+        { var: 'countY', feedback: 'That is COUNT(*). COUNT(DISTINCT ...) counts different values and skips NULL.', for: 'distinctY' },
+        { var: 'distinctYNull', feedback: 'COUNT(DISTINCT ...) skips NULL; it is not counted as a value.', for: 'distinctY' },
+      ],
+    };
+  }
+
   return {
     fns: {
       realCell, realCells, realPick, tagsView, tagsByCountry, explodeSqlTrace, hourSets,
@@ -3950,6 +4062,6 @@ export default function register(sdk) {
       groupAvg, groupAvgTrace,
       bandMeans, realMatch,
     },
-    generators: { pairDistinctQ, batchQ, clipQ, hashQ, fareRateQ, groupMeanQ, normFareQ, whereQ, caseQ, groupAvgQ, bandCaseQ, explodeCountQ, collectSetQ },
+    generators: { pairDistinctQ, batchQ, clipQ, hashQ, fareRateQ, groupMeanQ, normFareQ, whereQ, caseQ, groupAvgQ, bandCaseQ, explodeCountQ, collectSetQ, examQ },
   };
 }

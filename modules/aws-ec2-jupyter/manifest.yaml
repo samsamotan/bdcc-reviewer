@@ -1,6 +1,6 @@
 schemaVersion: 1
 id: aws-ec2-jupyter
-version: 1.0.0
+version: 1.1.0
 title: 'Jupyter on AWS: EC2, SSH, Security Groups and Costs'
 shortTitle: EC2 Jupyter
 summary: |
@@ -67,4 +67,4 @@ requires:
 authoring:
   generatedBy: Claude
   generatedAt: '2026-12-01'
-  notes: '2026-12-01: v1.0.0 from the "Jupyter on AWS" deck (47 slides). No slide images are shipped: the console screens are rebuilt as widgets, and every IP address and DNS name is a documentation placeholder. Prices beyond the console card are example rates from AWS pricing pages, checked 2026-12-01.'
+  notes: '2026-12-01: v1.0.0 from the "Jupyter on AWS" deck (47 slides). No slide images are shipped: the console screens are rebuilt as widgets, and every IP address and DNS name is a documentation placeholder. Prices beyond the console card are example rates from AWS pricing pages, checked 2026-12-01. 1.1.0 (2026-12-01): mock exam (exam.yaml) for the mixed final, with four case problems from one examQ draw (bill, key file, firewall, rebuild and restarts) plus identification and flag questions.'

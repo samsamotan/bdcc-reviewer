@@ -27,7 +27,7 @@ templates:
     prompt: |
       A {=rate|4}-dollar-per-hour instance runs {=hoursPerDay} hours a day for {=days} days this month and is stopped
       the rest of the time. Its [[ebs-volume]] is {=storageGiB} GiB at {=storageRate} dollars per GB-month, and its
-      auto-assigned public IPv4 address costs {=ipv4Rate} dollars per hour while attached. What is the month's total, in
+      auto-assigned public IPv4 address costs {=ipv4Rate|3} dollars per hour while attached. What is the month's total, in
       dollars, to 2 decimal places?
     answer: { var: total, tol: 0.011 }
     hints:
@@ -36,7 +36,7 @@ templates:
       - 'Running hours: {=hoursPerDay} × {=days} = {=runHours}.'
     explanation: |
       Compute $ {=rate|4} \times {=runHours} = {=compute|2f}$, storage $ {=storageGiB} \times {=storageRate} = {=storage|2f}$,
-      IPv4 $ {=ipv4Rate} \times {=runHours} = {=ipv4|2f}$. Total $= {=total|2f}$ dollars.
+      IPv4 $ {=ipv4Rate|3} \times {=runHours} = {=ipv4|2f}$. Total $= {=total|2f}$ dollars.
 
   - id: stopped-cost
     type: numeric
@@ -66,7 +66,7 @@ templates:
     lessonRef: { tab: math-code, id: launch-cost }
     prompt: |
       Same set-up as an always-on instance: {=rate|4} dollars per hour, {=storageGiB} GiB at {=storageRate} per
-      GB-month, public IPv4 at {=ipv4Rate} per hour while running, 730 hours in the month. Instead, you run it only
+      GB-month, public IPv4 at {=ipv4Rate|3} per hour while running, 730 hours in the month. Instead, you run it only
       {=runHours} hours and stop it the rest. How many dollars do you save compared with leaving it on? 2 decimal places.
     answer: { var: savings, tol: 0.011 }
     hints:
@@ -74,7 +74,7 @@ templates:
       - Storage is the same in both bills, so it cancels.
     explanation: |
       Always on: {=alwaysOn|2f}. Your month: {=total|2f}. Savings $= {=alwaysOn|2f} - {=total|2f} = {=savings|2f}$ dollars,
-      which is $({=rate|4} + {=ipv4Rate}) \times$ the stopped hours.
+      which is $({=rate|4} + {=ipv4Rate|3}) \times$ the stopped hours.
 
   - id: bill-handcalc
     type: hand-calc
@@ -86,7 +86,7 @@ templates:
     prompt: |
       Work out the month's bill line by line. The instance costs {=rate|4} dollars per hour and runs
       {=hoursPerDay} hours a day on {=days} days. The volume is {=storageGiB} GiB at {=storageRate} per GB-month. The
-      auto-assigned public IPv4 costs {=ipv4Rate} per hour while attached. Give each amount in dollars to 2 decimal places.
+      auto-assigned public IPv4 costs {=ipv4Rate|3} per hour while attached. Give each amount in dollars to 2 decimal places.
     steps:
       - prompt: Compute charge
         answer: { var: compute, tol: 0.011 }
@@ -114,7 +114,7 @@ templates:
     lessonRef: { tab: math-code, id: launch-cost }
     prompt: |
       A thesis group has {=budget} dollars of AWS credit for the month. Their instance costs {=rate|4} dollars per hour,
-      its volume is {=storageGiB} GiB at {=storageRate} per GB-month, and its public IPv4 costs {=ipv4Rate} per running
+      its volume is {=storageGiB} GiB at {=storageRate} per GB-month, and its public IPv4 costs {=ipv4Rate|3} per running
       hour. How many hours can it run this month? Round to the nearest whole hour.
     answer: { var: roundedHours, tol: 0 }
     hints:
@@ -122,7 +122,7 @@ templates:
       - Pay the month's storage first, then divide what is left by the cost of one running hour.
     explanation: |
       Storage $= {=storageGiB} \times {=storageRate} = {=storage|2f}$, leaving {=left|2f}. One running hour costs
-      $ {=rate|4} + {=ipv4Rate} = {=perHour|4}$. Hours $= {=left|2f} / {=perHour|4} = {=hours|2} \approx {=roundedHours}$.
+      $ {=rate|4} + {=ipv4Rate|3} = {=perHour|4}$. Hours $= {=left|2f} / {=perHour|4} = {=hours|2} \approx {=roundedHours}$.
 
   - id: bill-find-error
     type: find-error
@@ -921,7 +921,7 @@ templates:
     prompt: |
       **A study group's month.** Their instance costs {=rate|4} dollars per hour and ran {=runHours} hours this month.
       Its volume is {=storageGiB} GiB at {=storageRate} dollars per GB-month, and the public IPv4 is auto-assigned at
-      {=ipv4Rate} per attached hour. Give amounts in dollars to 2 decimal places.
+      {=ipv4Rate|3} per attached hour. Give amounts in dollars to 2 decimal places.
     parts:
       - type: numeric
         prompt: What did compute cost?
@@ -968,3 +968,190 @@ templates:
     hints:
       - 'Think about what each action keeps.'
     explanation: Stop to pause and keep your set-up; terminate to end everything once your files are safe.
+
+  # ================================================================== mock exam (exam.yaml); one examQ draw per attempt
+  - id: exam-bill
+    type: case
+    skills: [ec2-cost, instance-lifecycle]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: launch-cost }
+    prompt: |
+      {=team}'s instance costs {=rate|4} dollars per running hour. This month it ran {=hoursPerDay} hours a day on
+      {=days} days ({=runHours} hours) and was stopped the rest of the 730-hour month. Its EBS volume is {=storageGiB} GiB
+      at {=storageRate} dollars per GB-month. Its public IPv4 is auto-assigned, at {=ipv4Rate|3} dollars per attached hour.
+      Give dollars to 2 decimal places.
+    parts:
+      - type: numeric
+        prompt: What did compute cost this month?
+        answer: { var: compute, tol: 0.011 }
+        hints: ['Rate times running hours.']
+        explanation: '$ {=rate|4} \times {=runHours} = {=compute|2f}$.'
+      - type: numeric
+        prompt: What is the month's total bill?
+        answer: { var: total, tol: 0.011 }
+        hints: ['Compute + storage (whole month) + IPv4 (running hours).']
+        explanation: '{=compute|2f} + {=storage|2f} + {=ipv4|2f} = {=total|2f}.'
+      - type: numeric
+        prompt: Next month the instance stays stopped the whole time. What will that month cost?
+        answer: { var: stoppedPart, tol: 0.011 }
+        hints: ['Which charge survives a stop?']
+        explanation: 'Only the volume: $ {=storageGiB} \times {=storageRate} = {=stoppedPart|2f}$.'
+    hints:
+      - Each line of the bill has its own hours.
+    explanation: Compute {=compute|2f}, total {=total|2f}; a stopped month costs only the volume, {=stoppedPart|2f}.
+
+  - id: exam-key
+    type: case
+    skills: [chmod-octal, key-ssh]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: ssh-key }
+    prompt: |
+      A teammate of {=team} uploads the key to Jojie. `ls -l bdcc.pem` there shows `{=rwx}`, and they own the file.
+      They run `ssh -i bdcc.pem ubuntu@<public-dns>`.
+    parts:
+      - type: numeric
+        prompt: 'Which three-digit `chmod` mode gives exactly `{=rwx}`?'
+        answer: { var: mode, tol: 0 }
+        hints: ['Owner, group, others; r = 4, w = 2, x = 1.']
+        explanation: '`{=rwx}` is {=mode}.'
+      - type: numeric
+        prompt: How many permission bits do the group and others have between them? (ssh refuses the key if this is more than 0.)
+        answer: { var: looseBits, tol: 0 }
+        hints: ['Count the letters in the last six characters.']
+        explanation: 'Group and others hold {=looseBits} between them: {=verdict}, because {=reason}.'
+    hints:
+      - Private keys must be private to their owner.
+    explanation: 'Mode {=mode}: {=verdict}. `chmod 600 bdcc.pem` always fixes it.'
+
+  - id: exam-firewall
+    type: case
+    skills: [security-group]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: sg-match }
+    prompt: |
+      {=team}'s security group has these inbound rules (all TCP):
+
+      {=rulesTable}
+
+      Four connection tries arrive:
+
+      {=triesTable}
+    parts:
+      - type: numeric
+        prompt: How many of the four tries does the security group let in?
+        answer: { var: allowed, tol: 0 }
+        hints: ['One rule must match both the port and the source.']
+        explanation: '{=which}.'
+      - type: numeric
+        prompt: 'How many IPv4 addresses does rule 2''s source `{=cidr}` cover?'
+        answer: { var: size, tol: 0 }
+        hints: ['$2^{32-n}$ for a /n block.']
+        explanation: '$2^{ {=hostBits} } = {=size}$ addresses.'
+    hints:
+      - Check port first, then whether the address is inside the source block.
+    explanation: '{=which}. Rule 2 covers {=size} addresses.'
+
+  - id: exam-ops
+    type: case
+    skills: [install-chain, instance-lifecycle]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: install-stack }
+    prompt: |
+      The lecture's install steps, in order, then the first use:
+
+      {=stepsList}
+
+      A member of {=team} rebuilt the instance but **skipped step {=skipStep}**; every other step was typed as shown.
+      Later the instance went through: **{=actionsText}** (no Elastic IP).
+    parts:
+      - type: numeric
+        prompt: Which numbered step (1-10) is the first to fail?
+        answer: { var: failStep, tol: 0 }
+        hints: ['What does the skipped step hand to later steps? Find the first one that needs it.']
+        explanation: 'Skipping step {=skipStep} ({=skipWhat}) first shows at step {=failStep}: {=symptom}'
+      - type: numeric
+        prompt: How many different public IPv4 addresses has the instance had, counting the one from launch?
+        answer: { var: distinctPublic, tol: 0 }
+        hints: ['A stop releases the public address; each start gets a new one. A reboot keeps it.']
+        explanation: '{=distinctPublic} addresses. The private address {=privateIp} never changed.'
+    hints:
+      - Each step gives something to a later one.
+    explanation: 'First failure at step {=failStep}; {=distinctPublic} public addresses over {=actionsText}.'
+
+  - id: exam-identify
+    type: code-fill
+    lang: text
+    skills: [ec2-launch, jupyter-serve, security-group]
+    difficulty: 2
+    tags: [term]
+    lessonRef: { tab: intuition, id: serve-jupyter }
+    prompt: Identification. Fill in each blank with the term.
+    code: |
+      1. The ready-made disk image that sets an instance's operating system: __BLANK_1__
+      2. AWS's firewall attached to an instance, made of inbound rules: __BLANK_2__
+      3. The terminal tool that keeps Jupyter running after you log out: __BLANK_3__
+      4. The jupyter lab flag value that makes it listen on every address: --ip __BLANK_4__
+      5. The port of the Spark UI: __BLANK_5__
+    blanks:
+      '1': { accept: ['AMI', 'Amazon Machine Image', 'machine image'], hint: 'A...' }
+      '2': { accept: ['security group', 'SG'], hint: 'S... g...' }
+      '3': { accept: ['screen', 'GNU screen'], hint: 's...' }
+      '4': { accept: ['0.0.0.0'], hint: '0...' }
+      '5': { accept: ['4040'], hint: '40..' }
+    hints:
+      - All five appear in the lecture's steps, in this order.
+    explanation: AMI, security group, screen, `--ip 0.0.0.0`, 4040.
+
+  - id: exam-flags-mcq
+    type: mcq
+    skills: [jupyter-serve]
+    difficulty: 2
+    tags: [code]
+    lessonRef: { tab: math-code, id: run-jupyter }
+    prompt: 'In `openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout jupyter.key -out jupyter.pem`, what does `-nodes` do?'
+    options:
+      - Leaves the private key without a passphrase, so Jupyter can read it unattended
+      - Makes a self-signed certificate instead of a signing request
+      - Sets how long the certificate is valid
+      - Creates a new 2048-bit RSA key
+    answer: 0
+    optionFeedback:
+      1: That is `-x509`.
+      2: That is `-days 365`.
+      3: That is `-newkey rsa:2048`.
+    variants:
+      - prompt: 'In `jupyter lab --no-browser --ip 0.0.0.0 --certfile jupyter.pem --keyfile jupyter.key`, what does `--no-browser` do?'
+        options:
+          - Starts the server without trying to open a browser on the instance, which has no screen
+          - Blocks browsers that have not entered the password
+          - Turns off HTTPS
+          - Listens on localhost only
+        answer: 0
+        optionFeedback:
+          1: The password protects logins; --no-browser has nothing to do with it.
+          2: HTTPS comes from --certfile and --keyfile.
+          3: Listening is set by --ip.
+        explanation: '`--no-browser` stops Jupyter trying to open a browser on the instance, which has no screen; you browse from your laptop.'
+      - prompt: 'In `conda install -n bdcc -c conda-forge pyspark`, what do `-n` and `-c` say?'
+        options:
+          - '-n: which environment to install into; -c: which channel to download from'
+          - '-n: no confirmation; -c: clean the cache first'
+          - '-n: the package name; -c: the version'
+          - '-n: the number of CPUs; -c: the cluster'
+        answer: 0
+        optionFeedback:
+          1: Those are other commands (-y skips confirmation; conda clean clears the cache).
+          2: The package name is the last word, pyspark.
+          3: conda has no CPU or cluster options here.
+        explanation: '`-n bdcc` names the environment to install into; `-c conda-forge` names the channel to download from.'
+    hints:
+      - Read each flag's name as an abbreviation.
+    explanation: '`-nodes` means "no DES": the key is written unencrypted, so the server can start without a passphrase prompt.'

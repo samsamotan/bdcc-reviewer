@@ -45,7 +45,7 @@ sections:
           and $r_{\text{GB}}$ its rate per GB-month. $h_{\text{IP}}$ is running hours for an auto-assigned address, or all
           730 hours for a reserved address (an Elastic IP, met in the last lesson).
       - tex: |
-          \anchor{compute}{ {=deck.linuxRate|4} \times {=bill.run} } + \anchor{storage}{ {=deck.storageGiB} \times {=rates.storageRate} } + \anchor{ipv4}{ {=rates.ipv4Rate} \times {=bill.ipHours} } = \anchor{total}{ {=bill.total|2f} }
+          \anchor{compute}{ {=deck.linuxRate|4} \times {=bill.run} } + \anchor{storage}{ {=deck.storageGiB} \times {=rates.storageRate} } + \anchor{ipv4}{ {=rates.ipv4Rate|3} \times {=bill.ipHours} } = \anchor{total}{ {=bill.total|2f} }
         say: |
           Live: the lecture's t2.xlarge (the rate on its console card) and its 100 GiB volume, in US dollars.
           The storage and IPv4 rates are AWS's published example rates. Your region's prices may differ.

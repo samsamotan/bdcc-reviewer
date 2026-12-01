@@ -679,8 +679,91 @@ export default function register(sdk) {
       vars: { fault, url: s.shownUrl, outcome: s.outcome, outcomeIdx: s.outcomeIdx, outcomeWord, failAt: s.failAt, symptom: s.symptom, why } };
   }
 
+  // ------------------------------------------------------------------ mock exam
+  // One seed, one data draw: examData(rng) is called first by examQ, the only exam generator, and storyKey hashes it.
+  function fnv(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(16);
+  }
+  const EXAM_SKIPS = ['repo', 'conda', 'env', 'java', 'spark', 'pyspark'];
+  const EXAM_LIVES = [['stop', 'start'], ['stop', 'start', 'stop', 'start'], ['reboot', 'stop', 'start'], ['stop', 'start', 'reboot'], ['reboot'], ['stop', 'start', 'stop', 'start', 'stop', 'start']];
+  function examData(rng) {
+    for (;;) {
+      const team = rng.pick(['Team Kape', 'Team Sinigang', 'Team Jeepney', 'Team Halo-halo', 'Team Lumpia']);
+      const cost = costDraw(rng);
+      const digits = [rng.pick([4, 6, 7]), rng.pick([0, 4, 5, 6]), rng.pick([0, 4, 5])];
+      const mode = chmod({ mode: digits.join('') });
+      const oct = rwxToOctal({ rwx: mode.rwx });
+      if (oct.wrongBits === oct.modeNum || oct.wrongReversed === oct.modeNum) continue;
+      const prefix = rng.pick([24, 28, 32]);
+      const rules = [
+        { type: 'SSH', protocol: 'TCP', port: '22', source: rng.pick(['0.0.0.0/0', ADDR.you + '/32']) },
+        { type: 'Custom TCP', protocol: 'TCP', port: '8888', source: prefix === 32 ? ADDR.you + '/32' : '203.0.113.0/' + prefix },
+        { type: 'Custom TCP', protocol: 'TCP', port: '4040', source: rng.pick(['0.0.0.0/0', ADDR.you + '/32']) },
+      ];
+      const tries = [0, 1, 2, 3].map(() => ({ port: rng.pick([22, 8888, 4040, 8080]), ip: rng.pick(PEOPLE) }));
+      const res = tries.map((t) => sgMatch({ rules, port: t.port, sourceIp: t.ip }));
+      const allowed = res.filter((r) => r.allowed).length;
+      const portOnly = res.filter((r) => r.portOnly).length;
+      const srcOnly = tries.filter((t) => rules.some((r) => cidrContains(r.source, t.ip))).length;
+      if (allowed === portOnly || allowed === srcOnly || allowed === 0 || allowed === 4) continue;
+      const skip = rng.pick(EXAM_SKIPS);
+      const actions = rng.pick(EXAM_LIVES);
+      return { team, cost, digits, mode, oct, prefix, rules, tries, res, allowed, portOnly, srcOnly, skip, actions };
+    }
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const c = d.cost.c;
+    const cidr = cidrInfo({ cidr: d.rules[1].source });
+    const ic = installCheck({ skip: d.skip });
+    const order = INSTALL.map((s) => s.id).concat(['run']);
+    const failStep = order.indexOf(ic.failAt) + 1;
+    const skipStep = order.indexOf(d.skip) + 1;
+    const lc = lifecycle({ actions: d.actions });
+    const starts = d.actions.filter((a) => a === 'start').length;
+    const stepsList = INSTALL.map((s, i) => (i + 1) + '. `' + s.cmd + '`').concat(['10. Start a SparkSession in a bdcc notebook']).join('\n');
+    const rulesTable = '| # | type | port | source |\n|---|---|---|---|\n' + d.rules.map((r, i) => '| ' + (i + 1) + ' | ' + r.type + ' | ' + r.port + ' | `' + r.source + '` |').join('\n');
+    const triesTable = '| try | from | to port |\n|---|---|---|\n' + d.tries.map((t, i) => '| ' + 'ABCD'[i] + ' | `' + t.ip + '` | ' + t.port + ' |').join('\n');
+    const which = d.tries.map((t, i) => 'ABCD'[i] + (d.res[i].allowed ? ' allowed (rule ' + d.res[i].firstMatch + ')' : ' dropped')).join(', ');
+    const storyKey = fnv(JSON.stringify([d.team, d.cost.rate, d.cost.runHours, d.cost.storageGiB, d.digits, d.rules, d.tries, d.skip, d.actions]));
+    return {
+      vars: {
+        storyKey, team: d.team,
+        rate: d.cost.rate, hoursPerDay: d.cost.hoursPerDay, days: d.cost.days, runHours: d.cost.runHours, storageGiB: d.cost.storageGiB,
+        storageRate: d.cost.storageRate, ipv4Rate: d.cost.ipv4Rate,
+        compute: c.compute, storage: c.storage, ipv4: c.ipv4, total: c.total, stoppedPart: c.stoppedPart,
+        wrongNoStorage: d.cost.wrongNoStorage, wrongAllMonth: d.cost.wrongAllMonth, wrongComputeAllMonth: d.cost.rate * 730,
+        wrongStoppedZero: 0, wrongStoppedIp: c.storage + d.cost.ipv4Rate * 730,
+        rwx: d.mode.rwx, mode: d.oct.modeNum, looseBits: d.mode.looseBits, verdict: d.mode.verdict, reason: d.mode.reason,
+        wrongBits: d.oct.wrongBits, wrongReversed: d.oct.wrongReversed,
+        rulesTable, triesTable, allowed: d.allowed, portOnly: d.portOnly, srcOnly: d.srcOnly, which,
+        cidr: d.rules[1].source, size: cidr.size, hostBits: cidr.hostBits, wrongPow: cidr.wrongPow, wrongSub: cidr.wrongSub,
+        skipStep, failStep, skipWhat: INSTALL[skipStep - 1].what, symptom: ic.symptom, stepsList,
+        actionsText: ['launch'].concat(d.actions).join(' → '), distinctPublic: lc.distinctPublic, wrongStarts: starts,
+        finalIp: lc.finalPublicIp, privateIp: lc.privateIp,
+      },
+      misconceptions: [
+        { var: 'wrongNoStorage', for: 'total', feedback: 'You left out the EBS volume, billed all month.' },
+        { var: 'wrongAllMonth', for: 'total', feedback: 'Compute is billed only for running hours, not all 730.' },
+        { var: 'wrongComputeAllMonth', for: 'compute', feedback: 'That is 730 hours of compute; use the running hours.' },
+        { var: 'wrongStoppedZero', for: 'stoppedPart', feedback: 'A stopped instance still pays for its volume.' },
+        { var: 'wrongStoppedIp', for: 'stoppedPart', feedback: 'The auto-assigned public IP is released on stop, so it is not billed.' },
+        { var: 'wrongBits', for: 'mode', feedback: 'r = 4, w = 2, x = 1, not 1, 2, 4.' },
+        { var: 'wrongReversed', for: 'mode', feedback: 'The digits go owner, group, others.' },
+        { var: 'portOnly', for: 'allowed', feedback: 'You matched ports but not sources.' },
+        { var: 'srcOnly', for: 'allowed', feedback: 'You matched sources but not ports.' },
+        { var: 'wrongPow', for: 'size', feedback: 'Count the free bits: $2^{32-n}$, not $2^n$.' },
+        { var: 'wrongSub', for: 'size', feedback: 'That is the number of free bits; raise 2 to it.' },
+        { var: 'skipStep', for: 'failStep', feedback: 'The skipped step itself does nothing; name the first later step that needs what it would have given.' },
+        { var: 'wrongStarts', for: 'distinctPublic', feedback: 'Count the address from the launch too, not only the restarts.' },
+      ],
+    };
+  }
+
   return {
     fns: { ec2Cost, budgetHours, chmod, rwxToOctal, installCheck, cidrInfo, sgMatch, ruleSet, requestFlow, scenario, jupyterServe, lifecycle },
-    generators: { costQ, computeQ, budgetQ, chmodQ, cidrQ, sgCountQ, portQ, costErrorQ, faultQ },
+    generators: { examQ, costQ, computeQ, budgetQ, chmodQ, cidrQ, sgCountQ, portQ, costErrorQ, faultQ },
   };
 }

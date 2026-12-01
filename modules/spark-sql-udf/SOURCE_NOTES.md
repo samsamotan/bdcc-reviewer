@@ -113,4 +113,5 @@
 - Problem 5: the spec names the column `pickup_location`; the test checks `pickup_locations`.
 - Problem 8: the spec says "the `value` column corresponds to the number of tokens"; the test expects a column `tokens`.
 - Problem 9: "and the words that doesn't have it" means rows (lines), not words.
-- Problem 1 (cell 41) and Problem 2's per-batch z-score: the docstring itself notes the statistics are per batch.
+- Problem 2: the filled-in solution's docstring itself notes that the z-score's mean and standard deviation are per batch, so its test values depend on the batch size (not an error, but worth knowing).
+- Closest to a graded solution: the `v2.years` cell on stage (SUBSTRING -4, GROUP BY 1) differs from Problem 10 in what COUNT(DISTINCT) counts (countries, not users) and in its ORDER BY. Kept, because the technique cannot be shown otherwise; listed as a decision in the PR.

@@ -1065,7 +1065,7 @@ templates:
       '2': '`wholetext=True` puts each whole file in one row.'
       '3': 'Without wholetext, each line is its own row.'
     hints: ['One reading gives a row per line, the other a row per file.']
-    explanation: 'Real 4.0.5 runs: 5 rows of one line each, then 2 rows, one per file. With whole files, `REGEXP_EXTRACT(INPUT_FILE_NAME(), ''([0-9]+)[.]txt$'', 1)` names each file''s row and `REGEXP_COUNT(value, ''\\S+'')` (in an r string) counts its words: 7 and 8.'
+    explanation: 'Real 4.0.5 runs: 5 rows of one line each, then 2 rows, one per file. With whole files, `INPUT_FILE_NAME()` tells the rows apart, and a [[regular-expression]] count of words gives 7 and 8.'
 
   # ---- pandas UDF techniques from the notebook's problems --------------------------------
   - id: batch-mean-mcq
@@ -1094,7 +1094,7 @@ templates:
       '2': 'That is the batch mean itself, not the trip minus the mean.'
       '3': 'The function subtracts a mean; only a mean of 0 would leave 7.1.'
     hints: ['A pandas UDF is called once per batch. Which values are in `s` when trip 12 is processed?']
-    explanation: '`s.mean()` is the batch mean: $(2.15 + 7.1) / 2 = 4.625$, and $7.1 - 4.625 = 2.475$ (the real 4.0.5 run prints 2.4749999999999996). With one batch of 12 it prints 3.6191666666666666. A statistic over the whole column must come from Spark, such as `trips.agg(F.avg(...))`.'
+    explanation: '`s.mean()` is the batch mean: $(2.15 + 7.1) / 2 = 4.625$, and $7.1 - 4.625 = 2.475$ (the real 4.0.5 run prints 2.4749999999999996). With one batch of 12 it prints 3.6191666666666666, so the result depends on the batch size. If you need the whole column''s mean, compute it with Spark first, such as `trips.agg(F.avg(...))`.'
 
   - id: struct-pandas-fill
     type: code-fill

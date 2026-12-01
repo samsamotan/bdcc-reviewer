@@ -175,3 +175,33 @@ Audit of every learner-visible claim against the original notebook (cells 0–52
 **Checked and correct (no change).** Kitchen roles and the count plan; NameError and run order; header and no-header counts (12/13, `_c0`…); show/truncate/vertical; Column objects and `type()`; printSchema, dtypes and the inferSchema order; INT flag → NULL and the ANSI `[CAST_INVALID_INPUT]` on `== "Y"`; fare INT → 4 NULLs; describe count, mean, sample stddev and text min/max ("10.5"/"8.5"); summary percentiles; every other quiz key.
 
 **Lesson multiple choice.** No predict gate or application decision was added or reordered, so the 4/4/4/5 spread of correct positions still holds. The new quiz-bank mcqs are shuffled by the site.
+
+## Revision 2026-12-01 (v1.4.0, mock exam)
+`exam.yaml`, "Final mock: reading, schemas and summaries" (35 min, 42 points), for the mixed BDCC final (notebook-style
+problems plus multiple choice and short answer). There is no `coding` section, because the browser cannot run PySpark.
+- **One draw.** `examData(rng)` (logic.js) picks 6 or 7 of the twelve real trips, the 6 columns `VendorID,
+  store_and_fwd_flag, PULocationID, trip_distance, fare_amount, tip_amount` in file order, and one money column `w`
+  (fare, tip or distance) that the teammate's DDL schema wrongly declares INT. It redraws until `w` has 1 to k − 2
+  decimal values, the `describe` mean of the survivors differs from both "divide by every row" and "mean of every
+  value" by at least 0.02, and the text min and max of `fare_amount` differ from the numeric min and max. `storyKey` =
+  row indices + `w`. The story and all three case templates use the one generator `examQ`, so the validator's 25-seed
+  check holds.
+- **Answers** all come from the shared engine (`dfReadCsv` with the DDL schema, `dfDescribe`, `dfFilter`, `dfAgg`).
+  That engine reproduces the real Spark 4.0.1 outputs byte for byte (60 examples), and its PERMISSIVE cast-to-NULL,
+  `describe` and text min/max behaviour is the same on classic Spark (probes in the audit revision above).
+- **Problems.** p1 `exam-b1-read` (count with and without a header, number of columns, `_c0`); p2 `exam-b2-schema` (NULL
+  flags, NULLs in `w`, `describe` count and mean); p3 `exam-b3-describe` (string-read mean, text min and max, then the
+  inferSchema max); p4 static items: `exam-b4-failfast` (show fails, count does not: real runs on both runtimes),
+  `exam-b4-read-timing` (classic makes the inferSchema pass in the read cell: probe2, 2 jobs),
+  `exam-b4-topandas` (classic: the notebook's Python is the driver), and `exam-b4-identify` (code-fill:
+  `inferSchema`, `FAILFAST`, `createDataFrame`).
+- **Runtime labels.** Every prompt opens with its runtime. Where classic Spark and Spark Connect agree, the prompt says
+  so; `exam-b4-read-timing` and `exam-b4-topandas` say explicitly that they mean classic Spark.
+- Misconceptions are keyed with `for` (header line counted, divide by every row, mean of every value, numeric instead
+  of text min or max, and the reverse). Case MCQ parts use static options whose answer every draw guarantees; the site
+  shuffles them.
+- Hand-checked, seed 1: trips 2, 4, 5, 7, 8, 11, 12, `w = fare_amount`. The INT NULLs are 8.5 and 10.5, count 5,
+  mean 77 / 5 = 15.4; text min "10.5" and max "8.5"; numeric min 4 and max 31; string-read mean 96 / 7 = 13.71.
+- The shared `apps/server/test/baseline/host-outputs.json` pins every generator's output digest, so the new `examQ`
+  fails `hostEquivalence` until the baseline is re-recorded. Every generator that existed before still matches it
+  exactly (checked).

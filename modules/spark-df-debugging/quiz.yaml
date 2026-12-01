@@ -1668,3 +1668,233 @@ templates:
           2: An import names no column.
           3: No column is named here.
         explanation: 'Classic Spark checks a transformation''s column names on its own line: the misspelled filter fails at once.'
+
+  # ------------------------------------------------------------------ mock exam (exam.yaml); one data draw: examQ
+  - id: exam-d1-filter
+    type: case
+    skills: [select-filter]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: filter-rows }
+    prompt: |
+      **Runtime:** classic Spark, as in the course lab (`.master("local[*]")`). Spark Connect on Databricks gives the
+      same counts here. `F` is `pyspark.sql.functions`.
+
+      `trips` holds these {=k} trips:
+
+      {=table}
+    parts:
+      - type: numeric
+        prompt: 'What does `trips.filter(F.col("fare_amount") > {=x}).count()` return?'
+        answer: { var: nGt, tol: 0 }
+        hints: ['`>` is strict: a fare equal to {=x} fails the test.']
+        explanation: '{=nGt} trips have a fare strictly above {=x}; `>=` would keep {=nGe}.'
+      - type: numeric
+        prompt: 'What does `trips.filter((F.col("fare_amount") > {=x}) & (F.col("tip_amount") > 0)).count()` return?'
+        answer: { var: nAnd, tol: 0 }
+        hints: ['`&` keeps a trip only when both conditions are true.']
+        explanation: 'Only {=nAnd} of the {=nGt} trips with a fare above {=x} also have a tip above 0.'
+      - type: numeric
+        prompt: 'And with `|` instead of `&`?'
+        answer: { var: nOr, tol: 0 }
+        hints: ['`|` keeps a trip when at least one condition is true; count each trip once.']
+        explanation: '{=nGt} trips pass the fare test and {=nTip} the tip test; {=both} pass both, so {=nGt} + {=nTip} − {=both} = **{=nOr}**.'
+      - type: mcq
+        prompt: 'Which change breaks the `&` line with `[CANNOT_CONVERT_COLUMN_INTO_BOOL]`?'
+        options:
+          - 'Writing Python''s `and` instead of `&`'
+          - 'Writing `>=` instead of `>`'
+          - 'Writing `trips.fare_amount` instead of `F.col("fare_amount")`'
+          - 'Putting the whole condition in a SQL text, `"fare_amount > {=x} AND tip_amount > 0"`'
+        answer: 0
+        explanation: 'Python''s `and` asks a Column for a single True or False, which it cannot give (real run). The other three are valid ways to write a condition.'
+    hints:
+      - Test each trip against each condition, then combine.
+    explanation: |
+      `>` gives {=nGt}, `&` gives {=nAnd} and `|` gives {=nOr}. Between Spark conditions use `&`, `|` and `~`, each
+      condition in its own parentheses, never Python's `and`.
+
+  - id: exam-d2-group
+    type: case
+    skills: [group-order]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: group-count-order }
+    prompt: |
+      **Runtime:** classic Spark, as in the course lab. Spark Connect on Databricks gives the same results here.
+
+      The same {=k} trips:
+
+      {=table}
+
+      You run `trips.groupBy("PULocationID").count().orderBy(F.desc("count"), "PULocationID").show()`.
+    parts:
+      - type: numeric
+        prompt: How many rows does the result have?
+        answer: { var: groups, tol: 0 }
+        hints: ['One row per different pickup zone.']
+        explanation: 'The trips start in {=groups} different zones, so {=groups} rows.'
+      - type: numeric
+        prompt: 'Which number is in the `count` column next to zone {=zone}?'
+        answer: { var: zoneCount, tol: 0 }
+        explanation: 'Zone {=zone} appears {=zoneCount} times.'
+      - type: numeric
+        prompt: 'Which `PULocationID` is printed in the first row?'
+        answer: { var: topZone, tol: 0 }
+        hints: ['Biggest count first; among equal counts, the smaller zone number.']
+        explanation: 'Zones {=tied} share the top count {=topCount}; the tie-break `"PULocationID"` puts **{=topZone}** first.'
+      - type: mcq
+        prompt: 'If the chain ended `.orderBy(F.desc("count"))`, with no second key, what would decide the order of the tied zones?'
+        options:
+          - Nothing promised; tied rows can print in any order
+          - The smaller zone number always comes first
+          - The order the trips appear in the file
+          - The larger zone number always comes first
+        answer: 0
+        explanation: 'With one sort key, Spark promises no order among equal counts (a real run printed tied zones 41, 33, 74). The second key is the tie-break.'
+    hints:
+      - Count every zone first, then sort.
+    explanation: |
+      The full result:
+
+      {=countsBlock}
+
+  - id: exam-d3-typo
+    type: case
+    skills: [lazy-eval, tracebacks]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: intuition, id: shopping-list }
+    prompt: |
+      **Runtime: asked for both.** `path` holds these {=k} trips:
+
+      {=table}
+
+      A classmate runs the six cells below in order. One column name is misspelled.
+    show:
+      - { id: c, widget: Code, props: { source: '@code', lang: python } }
+    parts:
+      - type: numeric
+        prompt: 'On **Spark Connect** (your Databricks notebook), which cell raises the AnalysisException?'
+        answer: { var: connectLine, tol: 0 }
+        hints: ['On Spark Connect most commands only add to the plan; `groupBy("name")` checks its name at once.']
+        explanation: 'The misspelling is in cell {=typoCell}. On Spark Connect it surfaces in cell **{=connectLine}**: {=connectWhy}.'
+      - type: numeric
+        prompt: 'On **classic Spark**, as in the course lab (`.master("local[*]")`), which cell raises it?'
+        answer: { var: classicLine, tol: 0 }
+        hints: ['Classic Spark checks each transformation''s names on its own line; a `groupBy` waits for its summary.']
+        explanation: 'On classic Spark it surfaces in cell **{=classicLine}**: {=classicWhy} (real run, PySpark 4.0.5).'
+      - type: numeric
+        prompt: 'You fix the spelling and run all six cells again. How many rows does `busy.show()` print?'
+        answer: { var: busyRows, tol: 0 }
+        hints: ['Count the trips per zone in the table above, then keep the zones with at least {=m}.']
+        explanation: |
+          {=busyRows} zones have at least {=m} trips:
+
+          {=busyBlock}
+    hints:
+      - Find the misspelled name first, then ask when each runtime checks it.
+    explanation: |
+      Typo in cell {=typoCell}. Spark Connect: cell {=connectLine}. Classic Spark: cell {=classicLine}. Either way, no
+      data is read until `busy.show()` runs. The fixed notebook prints:
+
+      {=busyBlock}
+
+  - id: exam-d4-imports
+    type: hand-calc
+    skills: [imports, builtin-clash]
+    difficulty: 3
+    tags: [code]
+    lessonRef: { tab: math-code, id: import-styles }
+    prompt: |
+      **Runtime:** classic Spark, as in the course lab (the same cells fail on Spark Connect, with different error
+      messages). A fresh notebook runs these six cells in order; when a cell raises an error, you read it and run the next.
+
+      ```python
+      # cell 1
+      from builtins import round
+      # cell 2
+      from pyspark.sql.functions import *
+      # cell 3
+      print(round(4.567, 1))
+      # cell 4
+      from builtins import round
+      # cell 5
+      print(round(4.567, 1))
+      # cell 6
+      print(max(3, 7))
+      ```
+    steps:
+      - prompt: Which cell is the first to raise an error?
+        answer: { value: 3, tol: 0 }
+        misconceptions:
+          - { value: 5, feedback: 'Cell 1 took Python''s `round` first, but the star in cell 2 covered it again. Order matters: the last import wins.' }
+          - { value: 2, feedback: 'The star import itself runs without complaint; trouble starts when a covered name is used.' }
+        hint: After cell 2, which `round` does the name `round` point to?
+      - prompt: What does cell 5 print?
+        answer: { value: 4.6, tol: 0.001 }
+        hint: Cell 4 runs after the star import.
+      - prompt: Which cell raises the next error after cell 3?
+        answer: { value: 6, tol: 0 }
+        misconceptions:
+          - { value: 5, feedback: 'Cell 4 took `round` back after the star, so cell 5 prints 4.6.' }
+        hint: Which built-ins did cell 4 take back?
+    hints:
+      - The name means whatever the most recent import gave it.
+    explanation: |
+      Cell 2's star import covers `round`, `max` and `sum` with PySpark's versions, undoing cell 1. On classic Spark cell 3
+      raises `PySparkTypeError: [NOT_COLUMN_OR_STR]` (on Spark Connect a bare `AssertionError`). Cell 4 takes `round`
+      back, so cell 5 prints 4.6, but `max` is still PySpark's, so cell 6 raises a `TypeError` (real runs).
+
+  - id: exam-d4-classic-round
+    type: mcq
+    skills: [builtin-clash]
+    difficulty: 2
+    tags: [code]
+    lessonRef: { tab: intuition, id: two-sums }
+    prompt: |
+      **Runtime:** classic Spark, as in the course lab (`.master("local[*]")`). After
+      `from pyspark.sql.functions import *`, a cell runs `round(4.567, 1)`. What happens?
+    options:
+      - 'A `PySparkTypeError` with `[NOT_COLUMN_OR_STR]`: PySpark''s `round` wants a column, not a float'
+      - 'It prints 4.6'
+      - 'A bare `AssertionError` with no message'
+      - '`NameError: name ''round'' is not defined`'
+    answer: 0
+    optionFeedback:
+      '1': 'That is Python''s own `round`. After the star import, `round` means PySpark''s, which wants a column.'
+      '2': 'That is what Spark Connect (Databricks) prints. Classic Spark checks the argument type first (real run, PySpark 4.0.5).'
+      '3': 'The name exists: the star import brought in PySpark''s `round`.'
+    hints:
+      - Which `round` does the name point to, and what does PySpark's `round` expect?
+    explanation: |
+      The wildcard import replaced Python's `round` with PySpark's, which expects a column. Classic Spark rejects the float
+      with `[NOT_COLUMN_OR_STR]`; Spark Connect fails with a bare `AssertionError`. Either way the fix is
+      `from pyspark.sql import functions as F`, or `from builtins import round` after the star.
+
+  - id: exam-d4-identify
+    type: code-fill
+    skills: [group-order, find-help, lazy-eval]
+    difficulty: 2
+    tags: [code]
+    lessonRef: { tab: math-code, id: lazy-plan }
+    prompt: |
+      **Runtime:** classic Spark or Spark Connect (the same names on both). Fill in each name: line 1 sorts the biggest
+      count first, line 2 uses the method that `help(trips.filter)` calls an alias of `filter`, and line 3 prints the
+      plan without running it.
+    code: |
+      top = counts.orderBy(F.__BLANK_1__("count"), "PULocationID")
+      big = trips.__BLANK_2__("total_amount > 30")
+      top.__BLANK_3__()
+    blanks:
+      '1': { accept: ['desc'], hint: biggest first }
+      '2': { accept: ['where'], hint: filter's twin }
+      '3': { accept: ['explain'], hint: print the plan }
+    hints:
+      - All three appear in Sessions 3 and 4.
+    explanation: |
+      `F.desc("count")` sorts descending; `where` is another name for `filter`; `explain()` prints the plan and runs
+      nothing.

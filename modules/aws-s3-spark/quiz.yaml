@@ -462,7 +462,7 @@ templates:
 
       {=chainMd}
 
-      On their laptop:
+      On their machine (a laptop or a cloud server):
 
       {=ctxMd}
 
@@ -1048,7 +1048,7 @@ templates:
     generator: examQ
     lessonRef: { tab: math-code, id: cred-chain }
     prompt: |
-      The analyst's laptop:
+      The analyst's machine (a laptop or a cloud server):
 
       {=ctxMd}
 
@@ -1059,10 +1059,10 @@ templates:
       - type: numeric
         prompt: Which provider **number** gives boto3 its credentials?
         answer: { var: botoWinner, tol: 0 }
-        hints: ['Mark each provider yes or no on this laptop; the first yes wins.']
+        hints: ['Mark each provider yes or no on this machine; the first yes wins.']
         explanation: 'Provider {=botoWinner} ({=botoLabel}) is the first with credentials.'
       - type: numeric
-        prompt: 'Spark on the same laptop uses the lecture''s S3A list: 1. ProfileCredentialsProvider, 2. AnonymousAWSCredentialsProvider. Which provider number answers?'
+        prompt: 'Spark on the same machine uses the lecture''s S3A list: 1. ProfileCredentialsProvider, 2. AnonymousAWSCredentialsProvider. Which provider number answers?'
         answer: { var: lectureWinner, tol: 0 }
         hints: ['The profile provider reads the section `AWS_PROFILE` names in `~/.aws/credentials`.']
         explanation: 'Provider {=lectureWinner} ({=lectureLabel}) answers.'

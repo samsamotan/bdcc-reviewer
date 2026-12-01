@@ -999,7 +999,7 @@ scenes:
     title: Lists, hours and words inside SQL
     goal: Each tweet carries a list of hashtags, and each trip a pickup time. How do you count per hashtag, per hour or per word in SQL?
     skills: [sql-arrays-text]
-    data: [taxi12]
+    data: [tweets8, taxi12]
     state: { tagUpTo: 0, rx: raw }
     derive:
       - { fn: tagsView, in: { upTo: '@tagUpTo' }, out: tg }

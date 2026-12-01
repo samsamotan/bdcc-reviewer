@@ -3597,7 +3597,7 @@ export default function register(sdk) {
       trace.push({
         label: n ? `Tweet ${i + 1} (${c}): ${n} hashtag${n > 1 ? 's' : ''}, so ${n} row${n > 1 ? 's' : ''}. $${rows}$ so far.` : `Tweet ${i + 1} (${c}): empty list, so no row. Still $${rows}$.`,
         code: 'explode', math: 'explode', vars: { tweet: i + 1, rows },
-        ops: [{ role: 'table', cmd: 'highlight', args: { sel: 'row:' + (i + 1) } }, { role: 'table', cmd: 'annotate', args: { sel: 'row:' + (i + 1), text: n + ' rows' } }],
+        ops: [{ role: 'table', cmd: 'highlight', args: { sel: 'row:' + (i + 1) } }, { role: 'table', cmd: 'annotate', args: { sel: 'cell:' + (i + 1) + ',rows made', text: n + ' rows' } }],
       });
     });
     g.list.forEach((x) => {

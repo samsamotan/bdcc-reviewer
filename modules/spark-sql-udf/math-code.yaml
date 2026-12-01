@@ -667,7 +667,7 @@ sections:
       [[subquery]] lets the outer statement read the exploded rows like a table, group them and count them.
       [[collect-set|COLLECT_SET]] does the reverse: it gathers a group's values back into one list.
     keyFormula: 'n_c = \sum_{i \,:\, \text{country}_i = c} |\text{hashtags}_i|'
-    data: [taxi12]
+    data: [tweets8]
     derive:
       - { fn: tagsView, in: { upTo: 8 }, out: tv }
       - { fn: realCell, in: { key: v2.explode_country }, out: rc }

@@ -1023,6 +1023,28 @@ templates:
     hints: ['A negative start in SUBSTRING counts from the end.']
     explanation: 'These are the building blocks of the notebook''s later SQL problems: hours, lists per group, years from text and file names.'
 
+  - id: sql-dot-path-mcq
+    type: mcq
+    skills: [sql-arrays-text]
+    difficulty: 1
+    tags: [code]
+    lessonRef: { tab: intuition, id: lists-hours-words }
+    prompt: |
+      `SELECT user.screen_name, user.statuses_count FROM tweets ORDER BY statuses_count DESC LIMIT 3` runs on the 8
+      tweets. What are the result's column names?
+    options:
+      - '`screen_name` and `statuses_count`'
+      - '`user.screen_name` and `user.statuses_count`'
+      - '`user` and `user`'
+      - 'None: SQL cannot reach inside a [[struct]], so the statement fails'
+    answer: 0
+    optionFeedback:
+      '1': 'The dot is the path, not part of the name; each column takes the last part.'
+      '2': 'Selecting a field gives that field, not the whole struct.'
+      '3': 'Dot paths work in SQL as they do in `select("user.name")`.'
+    hints: ['Look at the ORDER BY: which name does it use for the count?']
+    explanation: 'The real 4.0.5 run prints columns `screen_name` and `statuses_count` (hugod 5010, elena_r 3000, fhall 2200), which is why `ORDER BY statuses_count` works without the `user.` prefix.'
+
   - id: wholetext-mcq
     type: mcq
     skills: [sql-arrays-text]

@@ -951,7 +951,9 @@ export default function register(sdk) {
         vars: { j, withCache: sdk.round(b, 2) }, ops: [{ role: 'table', cmd: 'fill', args: { cell: j + ',with_cache', value: sdk.round(b, 2) } }] });
     }
     const p = payoff({ t, t1, t2, k });
-    trace.push({ label: `Cache wins from action ${p.breakEven}; saved {=saved|2} s over ${k} actions.`, code: 'compare', math: 'compare',
+    trace.push({ label: p.pays ? `Cache wins from action ${p.breakEven}: {=saved|2} s saved over ${k} actions.`
+      : `With only ${k} action(s) the cache costs ${sdk.round(-p.saved, 2)} s more; it would win from action ${p.breakEven}.`,
+    code: 'compare', math: 'compare',
       vars: { saved: p.saved, breakEven: p.breakEven } });
     return { trace, ...p };
   }
@@ -994,10 +996,12 @@ export default function register(sdk) {
       const before = linesModel({ i, every: 0 }).lines;
       const m = linesModel({ i, every });
       trace.push({ label: `Iteration ${i}: one more groupBy, +2 plan lines.`, code: 'step', math: 'grow',
-        vars: { i, lines: every && i % every === 0 ? 4 + 2 * (i - Math.floor((i - 1) / every) * every) : m.lines } });
+        vars: { i, lines: every && i % every === 0 ? 4 + 2 * (i - Math.floor((i - 1) / every) * every) : m.lines },
+        ops: [{ role: 'chart', cmd: 'highlight', args: { sel: `point:no checkpoint,${i - 1}` } }] });
       if (every && i % every === 0) {
         trace.push({ label: `Checkpoint at iteration ${i}: the plan shrinks to 2 lines (no checkpoint: ${before}).`, code: 'ckpt', math: 'reset',
-          vars: { i, lines: 2 } });
+          vars: { i, lines: 2 },
+          ops: [{ role: 'chart', cmd: 'highlight', args: { sel: `point:checkpoint every ${every},${i - 1}`, tone: 'good' } }] });
       }
     }
     return { trace, final: linesModel({ i: iterations, every }).lines };
@@ -1089,7 +1093,7 @@ export default function register(sdk) {
         id: 'ckdir', label: '`checkpoint/`', note: 'the folder given to setCheckpointDir',
         children: [{
           id: 'app', label: '`' + l.app + '/`', note: 'one per setCheckpointDir call',
-          children: l.rdds.map((r) => ({
+          children: [l.rdd1].map((r) => ({
             id: 'r-' + r, label: '`' + r + '/`', note: r === l.rdd1 ? 'trips4 = trips3.checkpoint()' : undefined,
             children: r === l.rdd1 ? files : undefined,
           })).map((n) => JSON.parse(JSON.stringify(n))),
@@ -1106,7 +1110,8 @@ export default function register(sdk) {
         id: 'app' + i, label: '`' + a.name + '/`',
         children: a.rdds.map((r) => ({
           id: 'app' + i + '-' + r.name, label: '`' + r.name + '/`', note: `${r.parts} part files + ${r.crc} .crc`,
-          children: [{ id: 'app' + i + '-first', label: '`' + r.first + '`' }, { id: 'app' + i + '-dots', label: '…' }, { id: 'app' + i + '-last', label: '`' + r.last + '`' }],
+          children: [{ id: 'app' + i + '-' + r.name + '-first', label: '`' + r.first + '`' }, { id: 'app' + i + '-' + r.name + '-dots', label: '…' },
+            { id: 'app' + i + '-' + r.name + '-last', label: '`' + r.last + '`' }],
         })),
       })),
     };
@@ -1283,8 +1288,8 @@ export default function register(sdk) {
       const lazy = mode === 'lazy';
       const call = mode === 'eager' ? 'saved = tagged.checkpoint()' : lazy ? 'saved = tagged.checkpoint(eager=False)' : 'saved = tagged.localCheckpoint()';
       const vars = { n, mode, actions, call, total: r.total, atCall: r.atCall,
-        wrongEach: lazy ? n * (actions + 1) : n * (actions + 1), wrongOnce: lazy ? n : -1, wrongDouble: lazy ? -1 : 2 * n,
-        wrongZero: 0, wrongLazyAtCall: lazy ? 3 * n : -1 };
+        wrongEach: lazy ? 2 * n + n * (actions - 1) : n * (actions + 1), wrongOnce: lazy ? n : -1, wrongDouble: lazy ? -1 : 2 * n,
+        wrongZero: 0, wrongLazyAtCall: lazy && actions !== 2 ? 3 * n : -1 }; // at 2 actions 3n is wrongEach
       const q = finish(vars, [
         { var: 'wrongEach', feedback: 'Actions on the checkpointed result read the saved copy; they do not rerun the UDF.', for: 'total' },
         { var: 'wrongOnce', feedback: 'A lazy checkpoint computes twice at its first action: once to answer, once to write the files.', for: 'total' },

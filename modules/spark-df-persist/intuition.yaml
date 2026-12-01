@@ -412,7 +412,7 @@ scenes:
         show: [twin-out, bins]
         gate:
           type: event
-          prompt: Sort all six calls.
+          prompt: Sort all five calls.
           target: bins
           event: solved
       - say: Why does the order of `cache()` and your first action matter?

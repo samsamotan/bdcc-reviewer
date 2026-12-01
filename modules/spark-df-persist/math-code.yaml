@@ -189,7 +189,7 @@ sections:
         say: Without a cache every action costs $t$. With it, one filling action, then cheap reads.
       - tex: |
           \anchor{compare}{ {=k} \times {=td.t} = {=p.noCache|2} \;\text{vs}\; {=p.withCache|2} }
-        say: 'Saved: {=p.saved|2} s. Caching pays from action {=p.breakEven} on.'
+        say: 'Time saved (no cache minus cache): {=p.saved|2} s; a negative number means the cache cost time. Caching pays from action {=p.breakEven} on.'
     code:
       lang: python
       title: Timing the same query before and after cache() (real run)

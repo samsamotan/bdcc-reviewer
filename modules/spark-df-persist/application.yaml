@@ -33,9 +33,9 @@ case:
             source: |
               clean = trips.withColumn("score", slow_score("trip_distance", "fare_amount"))
 
-              clean.groupBy("PULocationID").count().orderBy(desc("count")).show()   # report 1
-              clean.groupBy("VendorID").avg("fare_amount").show()                   # report 2
-              clean.agg(F.avg("tip_amount")).show()                                 # report 3
+              clean.filter("score > 500").groupBy("PULocationID").count().show()    # report 1
+              clean.groupBy("VendorID").avg("score").show()                         # report 2
+              clean.agg(F.max("score")).show()                                      # report 3
               chart = clean.groupBy("PULocationID").avg("score").toPandas()         # report 4
       decision:
         prompt: How many times does the slow scoring UDF run over the whole table during the four reports?
@@ -48,9 +48,9 @@ case:
           '2': 'Building `clean` runs nothing; only the four actions do.'
           '3': 'Lazy means the work waits for an action, not that it never happens.'
         model: |
-          Four. Building `clean` is a transformation and runs nothing. Each report is an action, and without a cache
-          each one replays the lineage from the file, scoring every row again. (Reports 1 and 3 may skip an unused
-          column; to be safe, assume every report needs the score.)
+          Four. Building `clean` is a transformation and runs nothing. Each report is an action that reads `score`,
+          and without a cache each one replays the lineage from the file, scoring every row again. (A report that
+          never touched `score` would let Spark skip the UDF column.)
 
     - id: where-to-cache
       title: One line to add
@@ -237,7 +237,7 @@ atScale:
 
         clean = trips.withColumn("score", slow_score("trip_distance", "fare_amount"))
         clean.persist(StorageLevel.MEMORY_AND_DISK)   # mark before the first action
-        report_1 = clean.groupBy("PULocationID").count().orderBy(desc("count"))
+        report_1 = clean.groupBy("PULocationID").avg("score")
         report_1.show()                               # fills the cache
         # ... reports 2 to 4 read it ...
         clean.unpersist()

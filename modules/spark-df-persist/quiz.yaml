@@ -9,7 +9,7 @@ templates:
     lessonRef: { tab: intuition, id: every-action-reruns }
     prompt: |
       A table of {=n} rows gets a new column from a [[udf]] that adds 1 to a counter each time it runs. The notebook
-      then runs {=k} [[action|actions]], each a new query on that table, and {=story}. How many UDF calls does the
+      then runs {=k} [[action|actions]], each a new query that filters on the new column, and {=story}. How many UDF calls does the
       counter show at the end?
     answer: { var: total, tol: 0 }
     hints:
@@ -28,7 +28,7 @@ templates:
     generator: callsMidQ
     lessonRef: { tab: math-code, id: count-reruns }
     prompt: |
-      A table of {=n} rows has a counting [[udf]]. The notebook runs {=k} actions on new queries built from it and
+      A table of {=n} rows has a counting [[udf]]. The notebook runs {=k} actions, each a new query that filters on the UDF column, and
       {=story}. Work it out step by step.
     steps:
       - prompt: UDF calls from the actions **before** `cache()`?
@@ -313,7 +313,7 @@ templates:
         optionFeedback:
           '1': 'On this object `collect()` reran the UDF (+12).'
           '2': '`toPandas()` also reran it (+12).'
-          '3': '`first()`, `show()` and new queries like `filter(...).count()` read it.'
+          '3': '`first()`, `show()` and `select("*").collect()` read it.'
       - prompt: Which habit avoids the surprise entirely?
         options:
           - 'Call `cache()` before the first action on that DataFrame'
@@ -327,7 +327,7 @@ templates:
           '3': '`explain()` fixes the plan too, so it does not help.'
     explanation: |
       Real run: on an object that had already run `collect()` before `cache()`, `collect()` and `toPandas()` reran the
-      UDF; `first()`, `show()`, `filter(...).count()` and `select("*").collect()` read the cache. Cache first, then act.
+      UDF; `first()`, `show()` and `select("*").collect()` read the cache (`filter(...).count()` had filled it). Cache first, then act.
 
   - id: inspect-code
     type: code-fill
@@ -729,7 +729,7 @@ templates:
     generator: caseQ
     lessonRef: { tab: application, id: night-report }
     prompt: |
-      A team's notebook adds a counting [[udf]] column to {=n} rows and runs {=k} actions on new queries built from
+      A team's notebook adds a counting [[udf]] column to {=n} rows and runs {=k} actions (new queries that read the UDF column) built from
       the table, calling `cache()` after action {=cacheAfter}.
     parts:
       - prompt: How many UDF calls does the counter show after all {=k} actions?

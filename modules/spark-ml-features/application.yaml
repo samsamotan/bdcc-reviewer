@@ -151,10 +151,9 @@ case:
         answer: 0
         outcomes:
           '0':
-            say: 'The real run: CountVectorizer learns 12 words and counts them; IDF then weights each count.'
+            say: 'The real run: CountVectorizer learns 12 words and counts them. IDF can now weight each count (next cell).'
             stage:
               - { id: out-cv, widget: Text, props: { body: '@cv.out' } }
-              - { id: out-idf, widget: Text, props: { body: '@idf.out' } }
         optionFeedback:
           '1': 'VectorAssembler takes numbers and vectors, not lists of words.'
           '2': 'StringIndexer indexes single labels, not lists of words.'
@@ -168,6 +167,14 @@ case:
       say: |
         To check she understands the weights, Mika works one out before looking. Review 4 is `[story, slow, boring]`;
         *boring* appears in reviews 2 and 4 only, and there are 6 reviews.
+      stage:
+        - id: out-idf
+          widget: Text
+          hidden: true
+          props:
+            body: |
+              The real IDF run:
+              {=idf.out}
       decision:
         prompt: What TF-IDF does *boring* get in review 4?
         type: mcq
@@ -178,8 +185,8 @@ case:
           '2': 'That is log base 10. Spark uses the natural log.'
           '3': 'The count is how often *boring* appears in review 4: once, not twice.'
         model: |
-          df = 2, so IDF = ln(7/3) = 0.8473. *boring* occurs once in review 4, so TF-IDF = 1 × 0.8473 = 0.8473 (the real
-          run in cell 4 shows 0.8472978603872037).
+          df = 2, so IDF = ln(7/3) = 0.8473. *boring* occurs once in review 4, so TF-IDF = 1 × 0.8473 = 0.8473. The real run
+          (shown now) prints 0.8472978603872037 for it.
 
     - id: word2vec-fit
       title: '6. Word2Vec'

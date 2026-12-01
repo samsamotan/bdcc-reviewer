@@ -833,6 +833,7 @@ scenes:
       - say: |
           Trip 1 is now negative, −0.4834: it is shorter than average. The default keeps zeros as zeros, which
           matters for sparse vectors.
+        set: { meanKey: sc.std_mean }
       - say: |
           **MinMaxScaler** learns each feature's minimum and maximum and maps the values to the range 0 to 1 with
           (x − min) / (max − min). Trip 4 has both the shortest distance and the smallest fare.

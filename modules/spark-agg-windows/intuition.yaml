@@ -154,11 +154,11 @@ scenes:
           Most rows move about five hours later, so the counts change: the real run below. Reading the file with
           `inferSchema=True` does the same damage earlier: `time` becomes a timestamp, already in UTC.
         show: [utc-out, infer-out]
-        set: { hourMode: local }
       - say: |
           One more trap. Without `otherwise`, a row that no rule catches gets **Null**: a missing value, printed
           `NULL`.
         hide: [utc-out, infer-out, mode, counts]
+        set: { hourMode: local }
         define: [null-value]
         gate:
           type: predict
@@ -296,10 +296,10 @@ scenes:
     goal: How many requests came in each part of the day, from how many different companies, and how big were they?
     skills: [group-agg]
     data: [edgarlogs]
-    state: { aggUpTo: 0 }
+    state: { aggUpTo: 0, aggAvg: 0 }
     derive:
       - { fn: idsView, in: { logs: '@edgarlogs' }, out: iv }
-      - { fn: aggSheet, in: { logs: '@edgarlogs', upTo: '@aggUpTo' }, out: as }
+      - { fn: aggSheet, in: { logs: '@edgarlogs', upTo: '@aggUpTo', avgUpTo: '@aggAvg' }, out: as }
       - { fn: realCells, in: { keys: [e.agg] }, out: agg }
       - { fn: realCells, in: { keys: [e.agg_noalias] }, out: noalias }
     stage:
@@ -472,9 +472,9 @@ scenes:
     goal: When two companies are asked for equally often, which one does each method report?
     skills: [rank-ties]
     data: [edgarlogs]
-    state: { rankFn: row_number }
+    state: { rankFn: row_number, rankShown: 0 }
     derive:
-      - { fn: rankSheet, in: { logs: '@edgarlogs', upTo: 0, cols: [rank, dense_rank] }, out: rs }
+      - { fn: rankSheet, in: { logs: '@edgarlogs', upTo: '@rankShown', cols: [rank, dense_rank] }, out: rs }
       - { fn: topPerGroup, in: { logs: '@edgarlogs', method: '@rankFn' }, out: top }
       - { fn: realCells, in: { keys: [e.ranks] }, out: ranks }
       - { fn: realCells, in: { keys: [e.maxby] }, out: maxby }
@@ -536,8 +536,9 @@ scenes:
           question: 'What is `dense_rank()` for the same row?'
           answer: { value: 2 }
           explain: 'Only one different count (3) is higher, so dense_rank = 1 + 1 = 2.'
-      - say: The real run puts all three numberings side by side.
+      - say: The real run puts all three numberings side by side, and the table fills in rank and dense_rank for every row.
         show: [ranks-out]
+        set: { rankShown: 11 }
       - say: Now filter each one to 1 and see how many rows survive.
         hide: [ranks-out]
         show: [fn, kept]

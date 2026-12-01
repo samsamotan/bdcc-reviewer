@@ -50,6 +50,16 @@ examples:
     fn: realCheck
     in: { key: e.agg, logs: '@edgarlogs' }
     expect: { same: true }
+  - id: real-agg-noalias
+    source: 'Real run e.agg_noalias: the same summaries without aliases'
+    fn: realCheck
+    in: { key: e.agg_noalias, logs: '@edgarlogs' }
+    expect: { same: true }
+  - id: real-count
+    source: 'Real run e.count: 30 rows in the file'
+    fn: realCheck
+    in: { key: e.count, logs: '@edgarlogs' }
+    expect: { same: true }
   - id: real-pairs-all
     source: 'Real run e.pairs_all: counts per (day_part, cik) with the NULL groups'
     fn: realCheck
@@ -97,6 +107,11 @@ examples:
     expect: { same: true }
 
   # ---- GDELT-style joins --------------------------------------------------------------------------
+  - id: real-gread
+    source: 'Real run g.read: 17 mentions and 10 events'
+    fn: realCheck
+    in: { key: g.read, mentions: '@gdeltmentions', events: '@gdeltevents' }
+    expect: { same: true }
   - id: real-phl
     source: 'Real run g.phl: events with PHL on either side'
     fn: realCheck

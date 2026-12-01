@@ -735,16 +735,17 @@ export default function register(sdk) {
     return { trace, steps: trace.length - 1, emptyCik };
   }
 
-  // Running totals per day part over the kept rows; avg_size appears once every row is in.
-  function aggSheet({ logs, upTo = 0 }) {
+  // Running totals per day part over the kept rows; the first avgUpTo averages (in PARTS order) are shown
+  // once every row is in, one per walk step.
+  function aggSheet({ logs, upTo = 0, avgUpTo = 0 }) {
     const rows = kept({ logs });
     const done = rows.slice(0, upTo);
     const all = upTo >= rows.length;
-    const values = PARTS.map((p) => {
+    const values = PARTS.map((p, j) => {
       const g = done.filter((r) => r.part === p);
       const ciks = uniq(g.map((r) => r.cik).filter((c) => c !== null));
       const bytes = g.reduce((s, r) => s + r.size, 0);
-      return [g.length, bytes, ciks.length ? tx(ciks.join(', ')) : '', all ? bytes / g.length : ''];
+      return [g.length, bytes, ciks.length ? tx(ciks.join(', ')) : '', all && j < avgUpTo && g.length ? bytes / g.length : ''];
     });
     return { rows: PARTS, cols: ['requests', 'bytes', 'distinct ciks', 'avg_size'], values, filled: done.length, all };
   }
@@ -753,7 +754,7 @@ export default function register(sdk) {
     const rows = kept({ logs });
     const acc = {};
     PARTS.forEach((p) => { acc[p] = { n: 0, bytes: 0, ciks: new Set() }; });
-    const trace = [{ label: 'Drop each row into its day part and update that part only.', ops: [{ role: 'sheet', cmd: 'clear' }], patch: { aggUpTo: 0 } }];
+    const trace = [{ label: 'Drop each row into its day part and update that part only.', ops: [{ role: 'sheet', cmd: 'clear' }], patch: { aggUpTo: 0, aggAvg: 0 } }];
     rows.forEach((r, i) => {
       const a = acc[r.part];
       a.n++; a.bytes += r.size;
@@ -762,12 +763,13 @@ export default function register(sdk) {
       const c = r.cik === null ? 'cik NULL, not counted' : isNew ? `new cik ${r.cik}` : `cik ${r.cik} again`;
       trace.push({ label: `Row ${r.n} → ${r.part}: count $${a.n}$, bytes $${a.bytes}$; ${c}.`,
         vars: { row: r.n, day_part: r.part, size: r.size, requests: a.n, bytes: a.bytes, ciks: a.ciks.size },
-        ops: [{ role: 'sheet', cmd: 'highlight', args: { sel: 'row:' + r.part } }], patch: { aggUpTo: i + 1 } });
+        ops: [{ role: 'sheet', cmd: 'highlight', args: { sel: 'row:' + r.part } }], patch: { aggUpTo: i + 1, aggAvg: 0 } });
     });
-    PARTS.forEach((p) => {
+    PARTS.forEach((p, j) => {
       const a = acc[p];
+      if (!a.n) return;
       trace.push({ label: `${p}: avg_size $= ${a.bytes} / ${a.n} = ${a.bytes / a.n}$.`, vars: { day_part: p, avg_size: a.bytes / a.n },
-        ops: [{ role: 'sheet', cmd: 'highlight', args: { sel: 'cell:' + p + ',avg_size', tone: 'good' } }] });
+        ops: [{ role: 'sheet', cmd: 'highlight', args: { sel: 'cell:' + p + ',avg_size', tone: 'good' } }], patch: { aggUpTo: rows.length, aggAvg: j + 1 } });
     });
     return { trace, steps: trace.length - 1, morningAvg: acc.morning.bytes / acc.morning.n };
   }
@@ -843,7 +845,7 @@ export default function register(sdk) {
     const tally = { morning: 0, afternoon: 0, evening: 0, night: 0 };
     rows.forEach((r) => {
       if (!r.keep) {
-        trace.push({ label: `Row ${r.n}: ${r.time === null ? 'no time' : 'February'} → dropped by the filter.`, code: 'filter', math: 'filter', vars: { row: r.n },
+        trace.push({ label: `Row ${r.n}: ${r.time === null ? 'no time' : r.time.slice(0, 7) + ', not March'} → dropped by the filter.`, code: 'filter', math: 'filter', vars: { row: r.n },
           ops: [{ role: 'table', cmd: 'highlight', args: { sel: 'row:' + r.n, tone: 'muted' } }, { role: 'table', cmd: 'fill', args: { cell: r.n + ',day_part', value: '\\text{(dropped)}' } }] });
         return;
       }
@@ -978,8 +980,10 @@ export default function register(sdk) {
   const pad2 = (n) => String(n).padStart(2, '0');
   const logTable = (rows) => ({ columns: ['ip', 'time', 'uri_path', 'size'], rows });
   function drawTime(rng, hour) {
-    const day = rng.int(1, 28);
-    const off = day >= 9 ? '-04:00' : '-05:00';
+    // US Eastern time: -05:00 until 02:00 on 9 March 2025, -04:00 after; 02:xx on the 9th never happened.
+    let day = rng.int(1, 28);
+    if (day === 9 && hour === 2) day = 10;
+    const off = day > 9 || (day === 9 && hour >= 3) ? '-04:00' : '-05:00';
     return `2025-03-${pad2(day)} ${pad2(hour)}:${pad2(rng.int(0, 59))}:${pad2(rng.int(0, 59))}${off}`;
   }
   function drawPath(rng, kind) {
@@ -1009,18 +1013,19 @@ export default function register(sdk) {
       const k = rng.int(0, n - 1);
       const t = rows[k][1];
       const uh = utcHour(t), lh = localHour(t);
-      const wrongSign = (((lh + (t.endsWith('-05:00') ? -5 : -4)) % 24) + 24) % 24;
+      const kOff = t.endsWith('-05:00') ? 5 : 4; // hours behind UTC
+      const wrongSign = (((lh - kOff) % 24) + 24) % 24;
       if (uh === lh || wrongSign === uh) continue;
       const kPart = partOf(lh);
       const kCount = dayPartCounts({ logs })[kPart];
       return {
         vars: { table: mdTable(['row', 'time'], rows.map((r, i) => [i + 1, r[1]])), target, count: local, utcCount: utc, slipCount: slip, n,
-          k: k + 1, kTime: t, kLocal: lh, kUtc: uh, kWrongSign: wrongSign, kPart, kCount, kPartIdx: ['morning', 'afternoon', 'evening', 'night'].indexOf(kPart) },
+          k: k + 1, kTime: t, kLocal: lh, kUtc: uh, kWrongSign: wrongSign, kOff, kPart, kCount, kPartIdx: ['morning', 'afternoon', 'evening', 'night'].indexOf(kPart) },
         misconceptions: [
           { var: 'utcCount', feedback: 'That uses the UTC hour. The day part follows the **local** hour, the one written in the text before the offset.', for: 'count' },
           { var: 'slipCount', feedback: 'Check the boundaries: each part includes its start hour and **excludes** its end hour (12:00 is already afternoon).', for: 'count' },
-          { var: 'kLocal', feedback: 'That is the local hour as written. UTC adds back the offset: a `-05:00` time is 5 hours **behind** UTC.', for: 'kUtc' },
-          { var: 'kWrongSign', feedback: 'The sign is reversed. `-05:00` means local time is 5 hours behind UTC, so UTC = local **+ 5**.', for: 'kUtc' },
+          { var: 'kLocal', feedback: `That is the local hour as written. A \`-0${kOff}:00\` time is ${kOff} hours **behind** UTC, so add ${kOff}.`, for: 'kUtc' },
+          { var: 'kWrongSign', feedback: `The sign is reversed. \`-0${kOff}:00\` means local time is ${kOff} hours behind UTC, so UTC = local **+ ${kOff}**.`, for: 'kUtc' },
         ],
       };
     }

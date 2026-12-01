@@ -34,10 +34,10 @@ templates:
     answer: { var: kUtc, tol: 0 }
     hints:
       - '`to_timestamp` reads the [[utc-offset]] and turns the time into UTC.'
-      - A `-05:00` time is 5 hours behind UTC, so add 5 (and wrap past midnight).
+      - 'A `-05:00` time is 5 hours behind UTC (add 5); a `-04:00` time is 4 hours behind (add 4). Wrap past midnight.'
     explanation: |
-      The local hour is {=kLocal}. Undo the offset: UTC is the local hour **minus** the offset, so
-      the answer is {=kUtc}. That is why `hour()` on a parsed timestamp does not give the local day part.
+      The local hour is {=kLocal} and the offset is minus {=kOff} hours. UTC is the local hour **minus** the
+      offset, so add {=kOff}: the answer is {=kUtc}. That is why `hour()` on a parsed timestamp does not give the local day part.
 
   - id: daypart-hand
     type: hand-calc

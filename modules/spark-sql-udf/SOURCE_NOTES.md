@@ -89,3 +89,28 @@
 - temp-view-sql: 6; scene tables-by-name; section sql-where.
 - sql-udf-register: 7; scene functions-in-sql; section sql-case-udf.
 - sql-clauses: 6–7 (CASE, GROUP BY, alias); scene group-and-name; section sql-group-alias.
+- sql-arrays-text (added 1.1.0): Problems 5–10 techniques; scene lists-hours-words; section sql-explode-group.
+
+## Revision 2026-12-01 (v1.1.0, audit)
+### Second recording runtime (new outputs only)
+- **Runtime:** PySpark 4.0.5, classic `local[4]`, Python 3.12.3, pandas 2.3.3, pyarrow 26.0.1, OpenJDK 17, Linux (WSL Ubuntu 24.04), session time zone UTC, 2026-12-01 (shared runtime `/opt/spark-rt`, harness cells in the build scratchpad `u12/cells.py` → `out1.json`). Input files written by script from the same strings as logic.js (`DF_TAXI12_CSV`, `TWEETS_JSONL`), so byte-identical; plus two made-up text files `notes/day1.txt` (2 lines) and `notes/day2.txt` (3 lines).
+- **Where:** `const REAL_405` in logic.js (keys `v2.*`), copied by script (`build_real405.js`), never typed. `realEntry` reads REAL first, then REAL_405. Every learner-visible block from it is labelled "PySpark 4.0.5". The 4.3.0 recordings (REAL) are unchanged, per the 2026-11-03 decision.
+- **What 4.0.5 printed that bears on old text:** `spark.conf.get("spark.sql.execution.pythonUDF.arrow.enabled")` → `false` (the notebook's claim holds on 4.0). Partitions: taxi12 1, tweets8 1.
+- Recorded but not shown: `v2.explode_no_sub` (`EXPLODE(...).text` without a subquery → `[FIELD_NOT_FOUND] No such struct field `text` in `col`.`; quoted in a pitfall), `v2.none_udf` (`AttributeError: 'NoneType' object has no attribute 'lower'`; quoted in none-udf-find-error), `v2.hour_schema` (DATE_TRUNC → timestamp, CAST → string), `v2.describe_cols` (for spark-df-formats).
+
+### Coverage audit against the notebook
+- The notebook copy now has the Problems 1–10 cells filled in. The module still does not reproduce any graded solution: each technique is taught on another question (statuses not friends, hashtag uses per country not top hashtags, drop-off sets per hour not pickup zones, countries per account year not distinct users, `manila` not `love`, day files not Gutenberg books, centering by a batch mean not a z-score, a 2-field struct not the 8 fare fields).
+- Techniques that were missing and are now taught (scene `lists-hours-words`, section `sql-explode-group`, quiz): struct fields in SQL (`user.screen_name`; real `v2.dot_sql`, not on stage), `EXPLODE` in a subquery (`v2.explode_rows`, `v2.explode_text`, `v2.explode_country`), `DATE_TRUNC`, `COLLECT_SET`/`COLLECT_LIST`, `ARRAY_SORT` (`v2.hour_sets`, `v2.hour_list`), `SUBSTRING(x, -4)`, `COUNT(DISTINCT)` skipping NULL, `GROUP BY 1`/`ORDER BY 1` (`v2.years`, `v2.substring_demo`), `RLIKE` with `(?i)` and `\b`, `REGEXP_COUNT`, `REGEXP_EXTRACT` and the raw-string trap (`v2.rlike_raw` vs `v2.rlike_plain`: all false; `v2.regexp_count_plain`: `\S+` becomes `S+`, so only tweet 1's "EDSA" counts 1), `spark.read.text` with and without `wholetext` and `INPUT_FILE_NAME()` (`v2.text_lines` 5 rows, `v2.text_whole` 2 rows, 7 and 8 words).
+- Pandas-side techniques of Problems 1–3, quiz only: the per-batch statistic of a Series→Series UDF (`v2.center_udf` one batch: trip 12 → 3.6191666666666666; `v2.center_batch5`: 2.4749999999999996; `v2.center_fix` with `trips.agg(F.avg(...))`) → batch-mean-mcq; a pandas UDF returning `pd.DataFrame` for a struct type (`v2.pack_struct`, `v2.pack_field`) → struct-pandas-fill; `None` reaching a `@udf` (`v2.none_udf`, `v2.none_udf_fixed`) → none-udf-find-error. Note for Problem 2: its test values come from the same per-batch UDF, so the module does not call per-batch results wrong, only batch-dependent.
+- New engine twin: `tagsByCountry` reproduces `v2.explode_country` byte for byte (example tags-by-country-show). New fns: realPick, tagsView, tagsByCountry, explodeSqlTrace, hourSets; generators explodeCountQ, collectSetQ.
+
+### Fixes
+- Arrow default: intuition `pickle-or-arrow` and the arrow-mcq variant's feedback no longer imply that `'false'` belongs only to "older versions"; they say a 4.0.5 run prints `'false'` and the 4.3 run `'true'`.
+- functions-in-sql CASE explain: "The rest are 7.6 or less" → "3.88 or less" (largest of the other seven doubled distances: 3.88).
+- Checked and kept: the `explain` beat's "reads only the two columns" (`ReadSchema: struct<PULocationID:int,fare_amount:double>`).
+
+### Errata (notebook specs, logged, not used)
+- Problem 5: the spec names the column `pickup_location`; the test checks `pickup_locations`.
+- Problem 8: the spec says "the `value` column corresponds to the number of tokens"; the test expects a column `tokens`.
+- Problem 9: "and the words that doesn't have it" means rows (lines), not words.
+- Problem 1 (cell 41) and Problem 2's per-batch z-score: the docstring itself notes the statistics are per batch.

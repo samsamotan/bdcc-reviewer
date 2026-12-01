@@ -377,7 +377,7 @@ scenes:
           label: Operation
           style: dropdown
           options:
-            - { value: 1, label: 'op 1: describe().toPandas(), a summary of 17 columns' }
+            - { value: 1, label: 'op 1: describe().toPandas(), a summary of every column' }
             - { value: 2, label: 'op 2: describe("PULocationID").show(), one column' }
             - { value: 3, label: 'op 3: freqItems + explode, the most frequent zones' }
             - { value: 4, label: 'op 4: groupby, count, orderBy desc: trips per zone' }

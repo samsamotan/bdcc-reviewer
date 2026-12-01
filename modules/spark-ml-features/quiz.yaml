@@ -926,3 +926,218 @@ templates:
     hints:
       - Work part by part; each part uses only the data in the story.
     explanation: 'Index by frequency, one-hot with dropLast, divide by the sample standard deviation, and remember all three are estimators.'
+
+  # =================================================================== mock exam (exam.yaml; one data draw: examQ)
+  - id: exam-stats
+    type: case
+    skills: [correlation, summary-tests]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: pearson-spearman }
+    prompt: |
+      A food-delivery app's `orders` DataFrame ({=n} orders):
+
+      {=ordersMd}
+
+      `distance_km` and `delivery_fee` were cast to double and assembled into one `features` column.
+    parts:
+      - type: numeric
+        prompt: '`Correlation.corr(df, ''features'').first()[0]`: what is the Pearson correlation of distance and fee? (2 dp)'
+        answer: { var: r, tol: 0.011 }
+        hints: ['Means first, then the sum of products of the gaps, divided by the square root of both sums of squares.']
+        explanation: '$\bar x = {=mx|3}$, $\bar y = {=my|3}$; $S_{xy} = {=sxy|3}$, $S_{xx} = {=sxx|3}$, $S_{yy} = {=syy|3}$; $r = {=r|4}$.'
+      - type: numeric
+        prompt: 'What does `Summarizer.variance` report for `distance_km` alone? (2 dp)'
+        answer: { var: distVar, tol: 0.011 }
+        hints: ['Squared gaps from the mean, divided by n − 1.']
+        explanation: 'Mean {=distMean|3}; sample variance {=distVar|4}.'
+      - type: numeric
+        prompt: '`ChiSquareTest` of `promo` (as 0/1) against `tipped`: what is the statistic? (3 dp)'
+        answer: { var: chiStat, tol: 0.002 }
+        hints: ['Expected count = row total × column total ÷ n; add (O − E)² / E over the four cells.']
+        explanation: |
+          {=chiTable}
+
+          Expected counts:
+
+          {=chiExp}
+
+          Statistic {=chiStat|4} (1 degree of freedom).
+      - type: numeric
+        prompt: 'What does the test report as `degreesOfFreedom` for `promo`?'
+        answer: { value: 1, tol: 0 }
+        hints: ['(feature values − 1) × (label values − 1).']
+        explanation: '(2 − 1) × (2 − 1) = 1. Spark''s p-value for this statistic is {=chiP|4}.'
+    hints:
+      - Every number comes from the table in the prompt.
+    explanation: 'Pearson from deviations, the sample variance with $n - 1$, and a chi-square statistic without Yates'' correction.'
+
+  - id: exam-categories
+    type: case
+    skills: [string-indexing, one-hot]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: string-indexer }
+    prompt: |
+      The same `orders` ({=n} orders):
+
+      {=ordersMd}
+
+      A default `StringIndexer(inputCol='cuisine', outputCol='cuisine_index')` is fitted, then a default
+      `OneHotEncoder(inputCol='cuisine_index', outputCol='cuisine_ohe')`.
+    parts:
+      - type: numeric
+        prompt: 'What index does **{=target}** get?'
+        answer: { var: idx, tol: 0 }
+        hints: ['Most frequent first; equal counts in string (alphabetical) order.']
+        explanation: |
+          {=cuisineCounts}
+
+          Order: {=labelsText}, so {=target} → {=idx}.
+      - type: numeric
+        prompt: 'How long is each `cuisine_ohe` vector?'
+        answer: { var: size, tol: 0 }
+        explanation: '{=k} cuisines, and dropLast removes the last slot: {=size}.'
+      - type: mcq
+        prompt: 'Next week an order arrives with a cuisine the indexer never saw. Which `handleInvalid` gives that row its own extra index instead of failing or dropping it?'
+        options: ['`keep`', '`skip`', '`error`', '`frequencyDesc`']
+        answer: 0
+        optionFeedback:
+          '1': '`skip` drops the row.'
+          '2': '`error` (the default) stops the job.'
+          '3': 'That is a `stringOrderType`, not a `handleInvalid` value.'
+        explanation: '`keep` gives unseen labels the index {=k}, one past the known ones.'
+    hints:
+      - Count each cuisine first.
+    explanation: 'StringIndexer orders by count, ties as text; OneHotEncoder with dropLast gives categories − 1 slots.'
+
+  - id: exam-scale
+    type: case
+    skills: [scaling]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: scalers }
+    prompt: |
+      The same `orders` ({=n} orders):
+
+      {=ordersMd}
+    parts:
+      - type: numeric
+        prompt: 'A default `StandardScaler` is fitted on `delivery_fee`. What does order 1''s fee, {=fee1}, become? (3 dp)'
+        answer: { var: feeScaled, tol: 0.002 }
+        hints: ['Sample standard deviation ($n - 1$); no mean is subtracted by default.']
+        explanation: 'Mean {=feeMean|3}, $s = {=feeS|4}$; ${=fee1} / {=feeS|4} = {=feeScaled|4}$.'
+      - type: numeric
+        prompt: 'A `MinMaxScaler` is fitted on `distance_km`. What does order {=mmOrder}''s distance, {=mmX}, become? (3 dp)'
+        answer: { var: mm, tol: 0.002 }
+        hints: ['(x − min) / (max − min).']
+        explanation: '$({=mmX} - {=lo}) / ({=hi} - {=lo}) = {=mm|4}$.'
+    hints:
+      - Both scalers learn their numbers from the whole column.
+    explanation: 'StandardScaler divides by the sample standard deviation; MinMaxScaler maps min → 0 and max → 1.'
+
+  - id: exam-tokens
+    type: numeric
+    skills: [tokenizing]
+    difficulty: 2
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: tokenize-filter }
+    prompt: |
+      Each order also has a review:
+
+      {=reviewsMd}
+
+      The reviews go through `RegexTokenizer(pattern='\\W')` and a default `StopWordsRemover` into `filtered`.
+      How many tokens does order {=tr}'s review leave in `filtered`?
+    answer: { var: trKept, tol: 0 }
+    hints:
+      - Split at every non-letter and drop empty pieces.
+      - Then drop stop words such as the, was, and, but, for, it, not.
+    explanation: 'Order {=tr}: [{=trKeptText}], {=trKept} tokens.'
+
+  - id: exam-text
+    type: case
+    skills: [tf-idf, word2vec]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: tf-idf }
+    prompt: |
+      Each order also has a review:
+
+      {=reviewsMd}
+
+      The reviews went through `RegexTokenizer(pattern='\\W')` and a default `StopWordsRemover` into `filtered`.
+    parts:
+      - type: numeric
+        prompt: |
+          The `filtered` column:
+
+          {=filteredMd}
+
+          A `CountVectorizer` and an `IDF` are fitted on it. What IDF does *{=term}* get? (3 dp)
+        answer: { var: idfVal, tol: 0.002 }
+        hints: ['ln((m + 1) / (df + 1)), where df counts reviews, not occurrences.']
+        explanation: '*{=term}* is in {=df} of {=n} reviews: $\ln({=np1}/{=dfp1}) = {=idfVal|4}$.'
+      - type: numeric
+        prompt: |
+          A `Word2Vec(vectorSize=2)` model knows only these words:
+
+          {=vecMd}
+
+          What is the first number of the vector it gives order {=wr}'s tokens, {=wTokens}? (3 dp)
+        answer: { var: wAvg, tol: 0.002 }
+        hints: ['Unknown words add nothing but still count in the divisor.']
+        explanation: 'Sum of the known words'' first numbers: {=wSum|3}; divided by all {=wN} tokens: {=wAvg|4}.'
+    hints:
+      - Work from the review text in the prompt.
+    explanation: 'Tokens, then document frequencies and IDF, then the Word2Vec average over all tokens.'
+
+  - id: exam-concepts
+    type: mcq
+    skills: [fit-transform]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    lessonRef: { tab: math-code, id: estimator-transformer }
+    prompt: |
+      For the delivery-orders features, a classmate writes
+      `ohe = OneHotEncoder(inputCol='cuisine_index', outputCol='cuisine_ohe')` and then
+      `orders_ohe = ohe.transform(orders_idx)`. What happens?
+    options:
+      - "AttributeError: 'OneHotEncoder' object has no attribute 'transform'"
+      - 'It returns orders_idx with the new cuisine_ohe column'
+      - 'It fits and transforms in one call'
+      - 'It returns a OneHotEncoderModel'
+    answer: 0
+    optionFeedback:
+      '1': 'OneHotEncoder is an estimator: it must learn the number of categories with fit first.'
+      '2': 'MLlib has no fit-and-transform in one call.'
+      '3': 'Only fit returns a model.'
+    hints:
+      - Does OneHotEncoder learn anything from the data?
+    explanation: '`ohe.fit(orders_idx)` returns a OneHotEncoderModel (it learns categorySizes); the model''s `transform` adds the column.'
+
+  - id: exam-identify
+    type: code-fill
+    skills: [fit-transform, mllib-vectors]
+    difficulty: 2
+    tags: [term]
+    generator: examQ
+    lessonRef: { tab: intuition, id: fit-then-transform }
+    lang: text
+    prompt: Fill in the missing words.
+    code: |
+      A step that must learn from the data first is an __BLANK_1__; its fit returns a fitted __BLANK_2__.
+      Most MLlib models read all of a row's features from one column of type __BLANK_3__, which VectorAssembler builds.
+    blanks:
+      '1': { accept: ['estimator'], hint: 'e…' }
+      '2': { accept: ['model'], hint: 'm…' }
+      '3': { accept: ['vector'], hint: 'v…' }
+    hints:
+      - StringIndexer is one of the first kind; StringIndexerModel is what its fit returns.
+    explanation: 'Estimators have fit, which returns a model (a transformer). Models read one vector column of features.'

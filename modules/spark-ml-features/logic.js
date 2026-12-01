@@ -377,6 +377,11 @@ export default function register(sdk) {
     "code": "from pyspark.ml.feature import Word2Vec\nWord2Vec(inputCol='review_body', outputCol='vec', vectorSize=3, seed=42).fit(reviews)",
     "out": "",
     "err": "Traceback (most recent call last):\n  ...\n  Cell app.c6.text, line 2\n  ...\npyspark.errors.exceptions.captured.IllegalArgumentException: requirement failed: Column review_body must be of type equal to one of the following types: [array<string>, array<string>] but was actually of type string."
+   },
+   "exam.ohe_transform": {
+    "code": "from pyspark.ml.feature import OneHotEncoder\norders_idx = spark.createDataFrame([(0.0,), (1.0,), (2.0,)], ['cuisine_index'])\nohe = OneHotEncoder(inputCol='cuisine_index', outputCol='cuisine_ohe')\norders_ohe = ohe.transform(orders_idx)",
+    "out": "",
+    "err": "Traceback (most recent call last):\n  ...\n  Cell exam.ohe_transform, line 4\nAttributeError: 'OneHotEncoder' object has no attribute 'transform'"
    }
   };
   const NUM = {"lec_corr":[[1,-0.14285714285714288,null,0.47521830587473524],[-0.14285714285714288,1,null,0.8029550685469661],[null,null,1,null],[0.47521830587473524,0.8029550685469661,null,1]],"fh":[[41,238,[1,14],[1,1]],[97,137,[0,22],[1,1]],[7,261,[19,23],[1,1]],[7,179,[7,23],[1,1]],[74,166,[20,31],[1,1]],[33,140,[13,30],[1,1]],[41,238,[1,14],[1,1]],[7,260,[8,23],[1,1]],[75,41,[7,22],[1,1]],[74,75,[20,24],[1,1]],[7,223,[19,23],[1,1]],[33,143,[1,30],[1,1]]],"pearson":[[1,0.9870894066766587,0.8877061950767111],[0.9870894066766587,1,0.9048384186019811],[0.8877061950767111,0.9048384186019811,1]],"spearman":[[1,0.9422080999150757,0.6671046811070743],[0.9422080999150757,1,0.7409124952938961],[0.6671046811070743,0.7409124952938961,1]],"summ":{"mean":[3.480833333333333,15.416666666666668,2.0083333333333333],"variance":[10.160571969696969,114.81060606060605,5.666851515151515],"count":12,"numNonZeros":[12,12,7],"max":[9.8,34.5,6.35],"min":[0.37,4,0]},"chi":{"p":[0.7353166906373405,0.21652222166103752],"df":[1,1],"s":[0.11428571428571428,1.527272727272727]},"std":{"std":[3.187565210265818,10.714971118048151],"mean":[3.480833333333333,15.416666666666668],"scaled":[[0.608614999860103,1.0732646754996436],[1.59369288623161,2.0532019879123613],[3.0744469065097992,3.2197940264989304],[0.11607605667434955,0.3733094523477021],[0.4392067009299712,0.7932825862388669],[2.5411244839519767,2.70649352952084],[0.5521455668833924,1.1199283570431062],[0.4737157988601833,0.7466189046954042],[0.48940175246482515,0.7466189046954042],[0.3137190720928366,0.5599641785215531],[0.6744960049995987,0.979937312412718],[2.2274054118591398,2.8931482556946913]],"centred":[[-0.48338880358304565,-0.3655321720904584],[0.5016890827884614,0.6144051403222596],[1.9824431030666503,1.7809971789088286],[-0.9759277467687991,-1.0654873952423998],[-0.6527971025131775,-0.6455142613512349],[1.4491206805088277,1.2676966819307383],[-0.5398582365597563,-0.3188684905469956],[-0.6182880045829654,-0.6921779428946977],[-0.6026020509783235,-0.6921779428946977],[-0.7782847313503121,-0.8788326690685487],[-0.41750779844354996,-0.4588595351773839],[1.1354016084159912,1.4543514081045892]]},"minmax":[[0.16648992576882288,0.24590163934426232],[0.49946977730646863,0.5901639344262295],[1,1],[0,0],[0.1092258748674443,0.14754098360655737],[0.8197242841993636,0.819672131147541],[0.1474019088016967,0.26229508196721313],[0.12089077412513255,0.13114754098360656],[0.12619300106044537,0.13114754098360656],[0.06680805938494166,0.06557377049180328],[0.18875927889713676,0.21311475409836067],[0.713679745493107,0.8852459016393444]],"htf":{"beach":1,"book":9,"boring":10,"characters":2,"great":14,"loved":13,"ok":5,"read":2,"reading":14,"slow":11,"stopped":2,"story":7},"idf":{"vocab":["great","story","boring","beach","read","book","reading","slow","characters","stopped","ok","loved"],"idf":[0.3364722366212129,0.5596157879354227,0.8472978603872037,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368],"docFreq":[4,3,2,1,1,1,1,1,1,1,1,1],"numDocs":6,"tfidf":[[0.6729444732424258,0.5596157879354227,0,0,0,1.252762968495368,0,0,0,0,0,0],[0,0.5596157879354227,0.8472978603872037,0,0,0,1.252762968495368,0,0,1.252762968495368,0,0],[0.3364722366212129,0,0,1.252762968495368,1.252762968495368,0,0,0,0,0,0,0],[0,0.5596157879354227,0.8472978603872037,0,0,0,0,1.252762968495368,0,0,0,0],[0.3364722366212129,0,0,0,0,0,0,0,1.252762968495368,0,0,1.252762968495368],[0.3364722366212129,0,0,0,0,0,0,0,0,0,1.252762968495368,0]]},"w2v":{"vectors":{"great":[-0.007738243788480759,0.13117559254169464,-0.15381629765033722],"story":[-0.0495455302298069,-0.05664290487766266,-0.14195221662521362],"boring":[-0.14904531836509705,0.15453648567199707,0.06048792600631714]},"out":[[["great","book","great","story"],[-0.016255504451692104,0.051427070051431656,-0.11239620298147202]],[["boring","story","stopped","reading"],[-0.049647712148725986,0.024473395198583603,-0.02036607265472412]],[["great","read","beach"],[-0.0025794145961602526,0.04372519751389821,-0.05127209921677907]],[["story","slow","boring"],[-0.06619694953163464,0.032631193598111466,-0.02715476353963216]],[["loved","great","characters"],[-0.0025794145961602526,0.04372519751389821,-0.05127209921677907]],[["ok","great"],[-0.0038691218942403793,0.06558779627084732,-0.07690814882516861]]]},"stopwords":["i","me","my","myself","we","our","ours","ourselves","you","your","yours","yourself","yourselves","he","him","his","himself","she","her","hers","herself","it","its","itself","they","them","their","theirs","themselves","what","which","who","whom","this","that","these","those","am","is","are","was","were","be","been","being","have","has","had","having","do","does","did","doing","a","an","the","and","but","if","or","because","as","until","while","of","at","by","for","with","about","against","between","into","through","during","before","after","above","below","to","from","up","down","in","out","on","off","over","under","again","further","then","once","here","there","when","where","why","how","all","any","both","each","few","more","most","other","some","such","no","nor","not","only","own","same","so","than","too","very","s","t","can","will","just","don","should","now","i'll","you'll","he'll","she'll","we'll","they'll","i'd","you'd","he'd","she'd","we'd","they'd","i'm","you're","he's","she's","it's","we're","they're","i've","we've","you've","they've","isn't","aren't","wasn't","weren't","haven't","hasn't","hadn't","don't","doesn't","didn't","won't","wouldn't","shan't","shouldn't","mustn't","can't","couldn't","cannot","could","here's","how's","let's","ought","that's","there's","what's","when's","where's","who's","why's","would"],"htf_more":{"great":14,"story":7,"boring":10,"book":9,"read":2,"beach":1,"slow":11,"loved":13,"ok":5,"fun":15,"plot":2,"bad":4,"good":8,"love":0,"hotel":7,"room":14,"clean":0,"staff":0,"food":13,"cold":0}};
@@ -1640,6 +1645,141 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // MOCK EXAM (exam.yaml). One data draw per attempt: six food-delivery orders. Every answer comes from the
+  // fns above (pearson, summarize, chiSquare, stringIndex, oneHot, standardScale, minMax, regexTokenize,
+  // removeStop, idf, w2vAverage), each checked against real Spark runs in examples.yaml.
+  // ==========================================================================================
+  const EX_CUISINES = ['adobo', 'bulalo', 'kare-kare', 'lechon', 'pancit', 'sisig'];
+  const EX_REVIEWS = [
+    'Great sisig, and the rider was fast!',
+    'The food was cold. Not again.',
+    'Fast delivery but the rice was cold.',
+    'Great price for a big meal!',
+    'The rider was late; food still great.',
+    'Fresh, hot and fast. Great value!',
+    'It was OK, but the soup was cold.',
+    'Big portions, great taste, slow rider.',
+  ];
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16);
+  }
+  function examData(rng) {
+    for (;;) {
+      const n = 6;
+      const kinds = rng.sample(EX_CUISINES, 4);
+      const counts = rng.shuffle([2, 2, 1, 1]);
+      const cuisine = [];
+      kinds.forEach((c, i) => { for (let j = 0; j < counts[i]; j++) cuisine.push(c); });
+      const cu = rng.shuffle(cuisine);
+      const dist = range(n).map(() => rng.int(1, 12));
+      const fee = dist.map((d) => 49 + 10 * d + pick(rng, [-20, -10, 0, 10, 20]));
+      const promo = range(n).map(() => (rng.bool(0.5) ? 'Y' : 'N'));
+      const tipped = range(n).map(() => (rng.bool(0.5) ? 1 : 0));
+      const reviews = rng.sample(EX_REVIEWS, n);
+      // statistics
+      const p = pearson({ x: dist, y: fee });
+      if (p.r === null || Math.abs(p.r) > 0.995 || near(p.cosine, p.r, 0.034) || near(p.sxy / (n - 1), p.r, 0.034)) continue;
+      const sm = summarize({ rows: dist.map((d) => [d]) });
+      if (near(sm.variance[0], sm.popVariance[0], 0.034) || near(Math.sqrt(sm.variance[0]), sm.variance[0], 0.034)) continue;
+      const px = promo.map((v) => (v === 'Y' ? 1 : 0));
+      if (new Set(px).size < 2 || new Set(tipped).size < 2) continue;
+      const chi = chiSquare({ x: px, y: tipped }), chiY = chiSquare({ x: px, y: tipped, yates: true });
+      if (chi.statistic < 0.1 || near(chiY.statistic, chi.statistic, 0.006)) continue;
+      // categories
+      const si = stringIndex({ values: cu });
+      const target = pick(rng, kinds);
+      const idx = si.index[target];
+      const asc = stringIndex({ values: cu, order: 'frequencyAsc' }).index[target];
+      const firstSeen = FIRST_SEEN(cu).indexOf(target);
+      if (asc === idx || firstSeen === idx) continue;
+      // scaling
+      const st = standardScale({ rows: fee.map((f) => [f]) });
+      const feeScaled = st.scaled[0][0], feePop = fee[0] / st.popStd[0], feeZ = (fee[0] - st.mean[0]) / st.std[0];
+      if (near(feePop, feeScaled, 0.006) || near(feeZ, feeScaled, 0.006)) continue;
+      const lo = Math.min(...dist), hi = Math.max(...dist);
+      const mi = range(n).find((i) => dist[i] !== lo && dist[i] !== hi);
+      if (hi === lo || mi === undefined) continue;
+      const mm = minMax({ rows: dist.map((d) => [d]) }).scaled[mi][0];
+      if (near(dist[mi] / hi, mm, 0.006) || near((dist[mi] - lo) / hi, mm, 0.006)) continue;
+      // text
+      const words = reviews.map((t) => regexTokenize({ text: t }).tokens);
+      const docs = words.map((w) => removeStop({ tokens: w }).filtered);
+      const tr = rng.int(0, n - 1);
+      const plainCount = tokenize({ text: reviews[tr] }).tokens.length;
+      if (docs[tr].length === words[tr].length || docs[tr].length === plainCount) continue;
+      const vocab = [...new Set(docs.flat())].sort();
+      const term = pick(rng, vocab);
+      const r = idf({ docs, vocab: [term] });
+      const idfVal = r.idf[0], idfNoPlus = Math.log(n / r.df[0]), idfLog10 = Math.log10((n + 1) / (r.df[0] + 1));
+      if (idfVal < 0.05 || near(idfNoPlus, idfVal, 0.006) || near(idfLog10, idfVal, 0.006)) continue;
+      // Word2Vec average on the longest filtered review: two of its distinct words get toy 2-D vectors
+      const wr = range(n).sort((a, b) => docs[b].length - docs[a].length || a - b)[0];
+      const distinct = [...new Set(docs[wr])];
+      if (distinct.length < 3) continue;
+      const known = rng.sample(distinct, 2);
+      const vectors = {};
+      known.forEach((w) => { vectors[w] = [rng.int(-9, 9) / 10, rng.int(-9, 9) / 10]; });
+      const wa = w2vAverage({ tokens: docs[wr], vectors });
+      if (Math.abs(wa.avg[0]) < 0.02 || near(wa.keptAvg[0], wa.avg[0], 0.006) || near(wa.sum[0], wa.avg[0], 0.006)) continue;
+      return { n, cu, dist, fee, promo, tipped, reviews, words, docs, p, sm, chi, chiY, si, target, idx, asc, firstSeen,
+        st, feeScaled, feePop, feeZ, lo, hi, mi, mm, tr, plainCount, term, r, idfVal, idfNoPlus, idfLog10, wr, known, vectors, wa };
+    }
+  }
+  // One generator for the whole exam (story vars + every item's answers).
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const ids = range(d.n).map((i) => String(i + 1));
+    const ordersMd = mdTable(['order', 'cuisine', 'distance_km', 'delivery_fee', 'promo', 'tipped'],
+      range(d.n).map((i) => [ids[i], d.cu[i], d.dist[i], d.fee[i], d.promo[i], d.tipped[i]]));
+    const reviewsMd = mdTable(['order', 'review'], range(d.n).map((i) => [ids[i], d.reviews[i]]));
+    const obs = d.chi.observed;
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify([d.cu, d.dist, d.fee, d.promo, d.tipped, d.reviews, d.known, d.vectors])),
+        n: d.n, ordersMd, reviewsMd,
+        distText: d.dist.join(', '), feeText: d.fee.join(', '),
+        mx: d.p.mx, my: d.p.my, sxy: d.p.sxy, sxx: d.p.sxx, syy: d.p.syy, r: d.p.r, cosR: d.p.cosine, covR: d.p.sxy / (d.n - 1),
+        distMean: d.sm.mean[0], distVar: d.sm.variance[0], distPop: d.sm.popVariance[0], distSd: Math.sqrt(d.sm.variance[0]),
+        chiTable: mdTable(['promo', 'tipped = 0', 'tipped = 1', 'total'], [['N', obs[0][0], obs[0][1], d.chi.rowTotals[0]], ['Y', obs[1][0], obs[1][1], d.chi.rowTotals[1]], ['total', d.chi.colTotals[0], d.chi.colTotals[1], d.n]]),
+        chiExp: mdTable(['promo', 'tipped = 0', 'tipped = 1'], [['N', f3(d.chi.expected[0][0]), f3(d.chi.expected[0][1])], ['Y', f3(d.chi.expected[1][0]), f3(d.chi.expected[1][1])]]),
+        chiStat: d.chi.statistic, chiYates: d.chiY.statistic, chiP: d.chi.pValue, chiPAbove: d.chi.pValue > 0.05 ? 0 : 1,
+        target: d.target, idx: d.idx, asc: d.asc, firstSeen: d.firstSeen, k: d.si.labels.length, size: d.si.labels.length - 1,
+        labelsText: d.si.labels.join(', '), cuisineCounts: mdTable(['cuisine', 'orders'], d.si.labels.slice().sort(strCmp).map((l) => [l, d.si.counts[d.si.index[l]]])),
+        feeMean: d.st.mean[0], feeS: d.st.std[0], fee1: d.fee[0], feeScaled: d.feeScaled, feePop: d.feePop, feeZ: d.feeZ,
+        mmOrder: d.mi + 1, mmX: d.dist[d.mi], lo: d.lo, hi: d.hi, mm: d.mm, mmByMax: d.dist[d.mi] / d.hi, mmNoShift: (d.dist[d.mi] - d.lo) / d.hi,
+        tr: d.tr + 1, trText: d.reviews[d.tr], trKept: d.docs[d.tr].length, trKeptText: d.docs[d.tr].join(', '), trReg: d.words[d.tr].length, trPlain: d.plainCount,
+        filteredMd: mdTable(['order', 'filtered'], range(d.n).map((i) => [ids[i], '[' + d.docs[i].join(', ') + ']'])),
+        term: d.term, df: d.r.df[0], np1: d.n + 1, dfp1: d.r.df[0] + 1, idfVal: d.idfVal, idfNoPlus: d.idfNoPlus, idfLog10: d.idfLog10,
+        wr: d.wr + 1, wTokens: '[' + d.docs[d.wr].join(', ') + ']', wN: d.docs[d.wr].length, wKept: d.wa.kept,
+        vecMd: mdTable(['word', 'vector'], d.known.map((w) => [w, denseText(d.vectors[w])])),
+        wAvg: d.wa.avg[0], wKeptAvg: d.wa.keptAvg[0], wSum: d.wa.sum[0],
+      },
+      misconceptions: [
+        { var: 'cosR', feedback: 'You used the raw values. Pearson subtracts each column\'s mean first.', for: 'r' },
+        { var: 'covR', feedback: 'That is the covariance. Divide the sum of products by $\\sqrt{S_{xx} S_{yy}}$ instead.', for: 'r' },
+        { var: 'distPop', feedback: 'Summarizer\'s variance divides by $n - 1$, not $n$.', for: 'distVar' },
+        { var: 'distSd', feedback: 'That is the standard deviation; the variance is its square.', for: 'distVar' },
+        { var: 'chiYates', feedback: 'Spark\'s ChiSquareTest does not apply Yates\' correction.', for: 'chiStat' },
+        { var: 'asc', feedback: 'The most frequent label gets index 0 (frequencyDesc).', for: 'idx' },
+        { var: 'firstSeen', feedback: 'Indices follow the counts, not the order the labels first appear.', for: 'idx' },
+        { var: 'k', feedback: 'dropLast leaves the last category without a slot: categories − 1.', for: 'size' },
+        { var: 'feePop', feedback: 'StandardScaler uses the sample standard deviation ($n - 1$).', for: 'feeScaled' },
+        { var: 'feeZ', feedback: 'withMean is False by default: StandardScaler only divides.', for: 'feeScaled' },
+        { var: 'mmByMax', feedback: 'Subtract the minimum first, then divide by max − min.', for: 'mm' },
+        { var: 'mmNoShift', feedback: 'Divide by the range, max − min, not by the maximum.', for: 'mm' },
+        { var: 'trReg', feedback: 'That is before StopWordsRemover; stop words such as the, was, and, but, not are dropped.', for: 'trKept' },
+        { var: 'trPlain', feedback: 'That counts whitespace pieces; the question asks for tokens left after both steps.', for: 'trKept' },
+        { var: 'idfNoPlus', feedback: 'Spark adds 1 to both counts: ln((m+1)/(df+1)).', for: 'idfVal' },
+        { var: 'idfLog10', feedback: 'Spark\'s IDF uses the natural log.', for: 'idfVal' },
+        { var: 'wKeptAvg', feedback: 'Word2Vec divides by all the tokens of the row, not only the known ones.', for: 'wAvg' },
+        { var: 'wSum', feedback: 'That is the sum; the model averages it over the tokens.', for: 'wAvg' },
+      ],
+    };
+  }
+
   return {
     fns: {
       realCell, realCells, tripsView, reviewsView, datasetsMatch,
@@ -1655,6 +1795,6 @@ export default function register(sdk) {
       w2vVocab, w2vAverage, w2vView, w2vSheet, w2vWalk, w2vTrace,
       numCheck, textCheck,
     },
-    generators: { sparseQ, pearsonQ, spearmanQ, varianceQ, chiQ, indexQ, oheQ, stdQ, minmaxQ, tokenQ, idfQ, w2vQ, minCountQ, scaleErrQ, cafeQ },
+    generators: { sparseQ, pearsonQ, spearmanQ, varianceQ, chiQ, indexQ, oheQ, stdQ, minmaxQ, tokenQ, idfQ, w2vQ, minCountQ, scaleErrQ, cafeQ, examQ },
   };
 }

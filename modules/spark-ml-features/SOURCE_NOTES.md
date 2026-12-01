@@ -120,6 +120,17 @@
 - Application `atScale` code (custom stop list, vectorSize 100) is a sketch for the full table; it was not run (no output is
   shown for it).
 
+## Mock exam (exam.yaml)
+- Format follows the BDCC final (2026-12-04): mixed notebook-style problems plus multiple choice and identification.
+  No `coding` section, because the browser cannot run PySpark; the problems ask "what does Spark return" and are worked
+  by hand from each attempt's data.
+- One generator, `examQ`, draws six food-delivery orders per attempt (cuisine, distance, fee, promo, tipped, a review
+  from a fixed pool of eight) and returns `storyKey` = a hash of the draw. Every answer comes from the module's checked
+  fns (pearson, summarize, chiSquare, stringIndex, oneHot, standardScale, minMax, regexTokenize, removeStop, idf,
+  w2vAverage). The Word2Vec vectors in the exam are toy 2-D vectors given in the prompt, never claimed as Spark output.
+- `exam-concepts` claims `OneHotEncoder(...).transform` raises AttributeError: recorded (`cells6.py`, `exam.ohe_transform`).
+- Item order avoids leaks: the token count (`exam-tokens`) comes before the item that prints the whole `filtered` column.
+
 ## Graded work boundary
 - Notebook Problems 1 (Spearman function) and 2 onwards are not solved; Problem 1's `df_corr` and 0.3162… are not used.
 - Assignment 3 Problem 2b: no classifier, accuracy, PCC, or the assignment's data. Only the Word2Vec preprocessing

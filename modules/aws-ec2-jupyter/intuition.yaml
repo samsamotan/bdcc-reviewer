@@ -778,7 +778,8 @@ scenes:
         define: [elastic-ip]
       - say: |
           At the end of the course, **terminate** the instance: it goes shutting-down → terminated, its root volume is
-          deleted, and every charge ends. There is no way back, so save your notebooks first.
+          deleted, and their charges end. An Elastic IP stays in your account until you release it. There is no way back,
+          so save your notebooks first.
         set: { actions: [stop, terminate] }
         define: [terminate-instance]
       - say: |
@@ -801,5 +802,5 @@ scenes:
           model: |
             Stop it today: compute charges end but the volume keeps the installed stack and notebooks, for a small storage
             charge, and you can start it for revision. After the exam, download anything you need and terminate it:
-            the instance and its root volume are deleted and all charges end.
+            the instance and its root volume are deleted and their charges end (release any Elastic IP too).
     takeaway: Stop to pause (storage still billed, new public address on start); terminate to end everything for good.

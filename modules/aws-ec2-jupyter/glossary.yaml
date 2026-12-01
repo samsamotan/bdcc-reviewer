@@ -289,6 +289,6 @@ terms:
   - id: terminate-instance
     term: Terminate (an instance)
     aka: [terminate, terminated]
-    short: Delete the instance for good; by default its root volume is deleted too, so all billing stops and nothing can be restarted.
-    long: Compare stopping, which keeps the [[ebs-volume]] (and its bill) so you can start again later. See [[instance-state]].
+    short: Delete the instance for good; by default its root volume is deleted too, so their billing stops and nothing can be restarted.
+    long: An [[elastic-ip]] stays in your account after termination and keeps billing until you release it. Compare stopping, which keeps the [[ebs-volume]] (and its bill) so you can start again later. See [[instance-state]].
     related: [instance-state, ebs-volume]

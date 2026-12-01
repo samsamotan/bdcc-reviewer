@@ -499,7 +499,7 @@ templates:
     lessonRef: { tab: math-code, id: install-stack }
     prompt: Complete the lines added to `.bashrc`, and the command that applies them to the current shell.
     code: |
-      export SPARK_HOME=/home/ubuntu/spark-4.0.1-bin-hadoop3
+      export SPARK_HOME=/home/ubuntu/spark-x.y.z-bin-hadoop3
       export PATH=$SPARK_HOME/__BLANK_1__:$__BLANK_2__
       __BLANK_3__ .bashrc
     blanks:
@@ -936,7 +936,7 @@ templates:
         answer: { var: stoppedPart, tol: 0.011 }
         explanation: 'Only the volume: {=stoppedPart|2f}.'
       - type: mcq
-        prompt: The project is over. Which action brings the bill to zero?
+        prompt: The project is over, and they hold no Elastic IP. Which action brings the bill to zero?
         options: ['Terminate the instance (its root volume is deleted)', 'Stop the instance', 'Reboot the instance', 'Remove the 8888 inbound rule']
         answer: 0
         optionFeedback:
@@ -946,7 +946,7 @@ templates:
         explanation: Only terminating deletes the instance and its root volume.
     hints:
       - 'Running hours for compute and IP, the whole month for storage.'
-    explanation: Compute {=compute|2f}, total {=total|2f}, a stopped month {=stoppedPart|2f}; terminate to stop all charges.
+    explanation: Compute {=compute|2f}, total {=total|2f}, a stopped month {=stoppedPart|2f}; with no Elastic IP held, terminating stops all charges.
 
   - id: stop-terminate-explain
     type: explain
@@ -959,7 +959,7 @@ templates:
       Stop it at the end of every work session: compute billing ends, the auto-assigned public IP is released, and the
       EBS volume keeps the installed stack and notebooks, so you pay only storage (and any Elastic IP). Starting again
       gives a new public DNS name. Terminate it when the course is over and your files are saved elsewhere: the instance
-      and its root volume are deleted, all charges end, and nothing can be restarted.
+      and its root volume are deleted, their charges end, and nothing can be restarted. Release any Elastic IP too, or it keeps billing.
     checklist:
       - Stopping ends compute charges but keeps the EBS volume, which is still billed
       - A restarted instance has a new public IP and DNS name

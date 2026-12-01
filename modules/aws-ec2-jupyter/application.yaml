@@ -157,7 +157,7 @@ case:
         prompt: What should they do with the instance now?
         type: mcq
         options:
-          - Terminate it; the root volume is deleted and all charges end
+          - Terminate it; the root volume is deleted, so its charges end
           - Leave it stopped; stopped instances are free
           - Reboot it so the bill resets
           - Delete the inbound rules; that ends the charges
@@ -167,7 +167,8 @@ case:
           2: A reboot only restarts the operating system.
           3: Rules cost nothing; the volume is what costs.
         model: |
-          With their work saved elsewhere, terminating ends every charge. Stopping was right during the term, because it
+          With their work saved elsewhere, terminating ends the instance and volume charges (they hold no Elastic IP; one
+          would have to be released separately). Stopping was right during the term, because it
           kept the installed stack for a few dollars a month. Now that storage has nothing left to protect.
     - id: explain
       title: Explain the whole set-up
@@ -214,7 +215,7 @@ tradeoffs:
     - ['8888 from Anywhere-IPv4 (lecture)', 'Works from any network, no updates', 'Every scanner can reach the login page; the password is the only lock']
     - ['8888 from your /32 only', 'Strangers are dropped before reaching Jupyter', 'Breaks when your home address changes']
     - ['Stop when idle', 'Compute billing ends; the set-up is kept', 'Storage still billed; a new public DNS each start']
-    - ['Terminate', 'Every charge ends', 'The volume and everything installed are gone for good']
+    - ['Terminate', 'Instance and root-volume charges end (release any Elastic IP too)', 'The volume and everything installed are gone for good']
     - ['Elastic IP', 'The same address after every start', 'Billed every hour you hold it, even while stopped']
 connections:
   - module: spark-df-basics

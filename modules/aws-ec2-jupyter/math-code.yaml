@@ -336,7 +336,7 @@ sections:
       - { anchor: activate, label: Activate bdcc, say: 'Without it, `jupyter` may not be found.' }
       - { anchor: cert, label: Certificate and key, say: 'Two files: jupyter.key (private key) and jupyter.pem (certificate).' }
       - { anchor: password, label: Password, say: 'Asked once, typed twice. Without HTTPS it would travel in plain text.' }
-      - { anchor: serve, label: Start the server, say: 'Port 8888 unless it is taken.' }
+      - { anchor: serve, label: Start the server, say: 'Jupyter serves on port 8888.' }
       - { anchor: detach, label: Detach, say: 'Jupyter keeps running; you can close ssh.' }
     trace: { fn: jupyterServe, in: { bindIp: '@bindIp', tls: true } }
     examples: [serve-deck, serve-localhost]
@@ -617,5 +617,5 @@ sections:
       - 'Reusing yesterday''s URL. The public DNS name changes on each start without an Elastic IP.'
       - 'Terminating to "pause". Terminate deletes the root volume with your installs and notebooks.'
       - 'Expecting Jupyter to be running after a start. A stop shuts the operating system down, screen sessions included: start Jupyter in screen again.'
-    examTip: 'Stop to pause (pay storage), terminate to end (pay nothing, keep nothing).'
+    examTip: 'Stop to pause (pay storage), terminate to end (keep nothing; release any Elastic IP separately).'
     tryIt: [stopped-cost, lifecycle-mcq, stop-multi]

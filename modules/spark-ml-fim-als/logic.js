@@ -301,6 +301,8 @@ export default function register(sdk) {
   const freqOf = (transactions, set) => transactions.reduce((n, t) => n + (isSubset(set, t.items) ? 1 : 0), 0);
   const itemsIn = (transactions) => sortSet(transactions.flatMap((t) => t.items));
   const f32 = (x) => Math.fround(x);
+  // A slider can hand back 0.30000000000000004; snap to 9 decimals before Spark's ceil (exact literals are unchanged).
+  const snap = (x) => Math.round(x * 1e9) / 1e9;
 
   function realEntry(k) {
     const e = REAL[k];
@@ -430,11 +432,13 @@ export default function register(sdk) {
     return { freq: hits.length, hits, n: transactions.length, rel: hits.length / transactions.length };
   }
   // Spark: minCount = ceil(minSupport * count) in doubles; an itemset is frequent when freq >= minCount.
-  function minCount({ minSupport, n }) {
+  function minCount({ minSupport: ms0, n }) {
+    const minSupport = snap(ms0);
     const raw = minSupport * n;
     return { raw, count: Math.ceil(raw), floor: Math.floor(raw), n, minSupport };
   }
-  function fpFreq({ transactions, minSupport }) {
+  function fpFreq({ transactions, minSupport: ms0 }) {
+    const minSupport = snap(ms0);
     const n = transactions.length;
     const mc = Math.ceil(minSupport * n);
     const items = itemsIn(transactions);

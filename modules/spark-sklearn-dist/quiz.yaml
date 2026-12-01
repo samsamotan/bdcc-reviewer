@@ -825,3 +825,197 @@ templates:
     explanation: |
       Batches {=total}; one row per city, {=cities}; fits $ {=candidates} \times {=cv} + 1 = {=fits}$; one model over
       4 TB needs MLlib.
+
+  # =================================================================== mock exam (exam.yaml); one data draw per attempt
+  - id: exam-score
+    type: case
+    skills: [partitions-batches, sklearn-fit-predict, map-in-pandas-scoring]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      A trips table sits in {=P} partitions of {=sizesText} rows; `spark.sql.execution.arrow.maxRecordsPerBatch` is
+      {=B}. A `LinearRegression` was fitted on the driver on `passenger_count`, `trip_distance`, `payment_type`
+      (in that order): `intercept_` = {=b0}, `coef_` = `[{=b1}, {=b2}, {=b3}]`. The table is scored with
+
+      ```python
+      def lr_predict(iterator):
+          for pdf in iterator:
+              yield pd.DataFrame(lr_model.predict(pdf))
+
+      (df_trips
+       .select('passenger_count', 'trip_distance', 'payment_type')
+       .mapInPandas(lr_predict, "prediction DOUBLE")
+       .show())
+      ```
+    parts:
+      - type: numeric
+        prompt: How many times does Spark call `lr_predict`?
+        answer: { var: calls, tol: 0 }
+        hints: ['One task per partition.']
+      - type: numeric
+        prompt: How many times does the body of the `for` loop run in all?
+        answer: { var: total, tol: 0 }
+        hints: ['Split each partition into batches on its own, rounding up.']
+        explanation: '{=perList}; total ${=perText} = {=total}$.'
+      - type: numeric
+        prompt: 'Trip {=trip} has {=xpc} passenger(s), {=xdist} miles, payment type {=xpay}. What is its prediction? Give 2 decimal places.'
+        answer: { var: y, tol: 0.01 }
+        hints: ['Intercept plus each coefficient times its feature.']
+        explanation: '${=b0} + {=b1} \times {=xpc} + {=b2} \times {=xdist} + ({=b3}) \times {=xpay} = {=y|2}$.'
+      - type: mcq
+        prompt: 'Someone drops the `.select(...)` and calls `mapInPandas` on the whole table, which has more columns. What happens?'
+        options:
+          - 'scikit-learn raises a ValueError: the feature names should match those passed during fit'
+          - 'The model uses the three columns it knows and ignores the others'
+          - 'Spark drops the extra columns before calling the function'
+          - 'Spark rejects "prediction DOUBLE" because the input has more columns'
+        answer: 0
+    hints:
+      - 'Calls per partition, loop passes per batch.'
+    explanation: |
+      {=P} calls (one per partition); {=total} batches ({=perText}); prediction {=y|2}. Without `select`, every
+      column reaches the model, and scikit-learn refuses names it was not fitted on.
+
+  - id: exam-zones
+    type: case
+    skills: [per-group-training, result-schema]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      The trips below were read with `spark.read.csv(..., header=True)` only, so `PULocationID` is text.
+
+      {=tripsMd}
+
+      `fit_models(pdf)` fits a `LinearRegression` on one group's trips and returns
+      `pd.DataFrame([[pdf['PULocationID'][0], lr_model.coef_, lr_model.intercept_]], columns=['PULocationID', 'coef', 'intercept'])`.
+      It runs as `df.groupby('PULocationID').applyInPandas(fit_models, schema)`.
+    parts:
+      - type: numeric
+        prompt: How many rows does the result have?
+        answer: { var: G, tol: 0 }
+        hints: ['One call per group, one row per call.']
+      - type: numeric
+        prompt: How many trips does the biggest group's fit learn from?
+        answer: { var: biggest, tol: 0 }
+        hints: ['Count the trips of each zone.']
+        explanation: 'Trips per zone: {=countsText}.'
+      - type: mcq
+        prompt: Which `schema` string works?
+        options:
+          - "`'PULocationID STRING, coef ARRAY<DOUBLE>, intercept DOUBLE'`"
+          - "`'PULocationID INT, coef ARRAY<DOUBLE>, intercept DOUBLE'`"
+          - "`'PULocationID STRING, coef DOUBLE, intercept DOUBLE'`"
+        answer: 0
+    hints:
+      - 'The schema describes what `fit_models` returns.'
+    explanation: |
+      {=G} zones ({=zonesText}), so {=G} rows; the biggest group has {=biggest} trips. Text zone ids need STRING (INT
+      fails to convert the text), and the `coef_` array needs ARRAY<DOUBLE> (DOUBLE fails to convert it).
+
+  - id: exam-tune
+    type: case
+    skills: [grid-search-cv, joblib-spark]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    prompt: |
+      A pandas table of {=rows} trips is split with `train_test_split(X, y, random_state=143)` (test size 0.25).
+      Then `GridSearchCV(RandomForestRegressor(random_state=143), {'max_depth': [{=depthsText}], 'n_estimators': [{=treesText}]}, cv={=cv})`
+      is fitted on the training part inside `with parallel_backend('spark', n_jobs={=nJobs}):` after
+      `register_spark()`.
+    parts:
+      - type: numeric
+        prompt: How many rows are in the test set?
+        answer: { var: nTest, tol: 0 }
+        hints: ['$0.25 \times {=rows} = {=quarter}$; round up.']
+      - type: numeric
+        prompt: 'GridSearchCV cuts the training rows into {=cv} folds. How many rows does the first fold hold?'
+        answer: { var: first, tol: 0 }
+        hints: ['Training rows = all rows − test rows; the leftover rows go one each to the first folds.']
+        explanation: 'Training rows {=nTrain}; folds {=foldText}.'
+      - type: numeric
+        prompt: How many random forests does `gscv.fit` train in all (refit left at its default)?
+        answer: { var: fits, tol: 0 }
+        hints: ['Candidates × folds, plus the refit.']
+      - type: numeric
+        prompt: 'At most {=nJobs} search fits run at once. At least how many of the {=searchFits} search fits must the busiest slot run?'
+        answer: { var: busiest, tol: 0 }
+        hints: ['Share them out evenly and round up.']
+    hints:
+      - 'Test part first, then folds, then fits.'
+    explanation: |
+      Test $\lceil {=quarter} \rceil = {=nTest}$, training {=nTrain}, folds {=foldText}. Candidates
+      ${=nDepths} \times {=nTrees} = {=candidates}$, fits ${=candidates} \times {=cv} + 1 = {=fits}$. Busiest slot
+      $\lceil {=searchFits}/{=nJobs} \rceil = {=busiest}$.
+
+  - id: exam-identify
+    type: code-fill
+    lang: text
+    skills: [map-in-pandas-scoring, per-group-training, joblib-spark, model-shipping]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    prompt: Name the API in each sentence (exact Python name).
+    code: |
+      __BLANK_1__ calls your function once per partition and hands it an iterator of pandas DataFrames.
+      After groupby, __BLANK_2__ calls your function once per group with that group's whole pandas DataFrame.
+      joblibspark's __BLANK_3__() adds the joblib backend named 'spark'.
+      sc.__BLANK_4__(lr_model) sends the model once to every executor.
+    blanks:
+      '1': { accept: ['mapInPandas', 'df.mapInPandas'], hint: 'm…' }
+      '2': { accept: ['applyInPandas'], hint: 'a…' }
+      '3': { accept: ['register_spark'], hint: 'r…' }
+      '4': { accept: ['broadcast'], hint: 'b…' }
+    hints:
+      - 'Two pandas function APIs, one joblibspark function, one SparkContext method.'
+    explanation: |
+      `mapInPandas` (per partition, iterator of batches), `applyInPandas` (per group, after `groupby`),
+      `register_spark()` (joblibspark), `sc.broadcast` (one copy per executor).
+
+  - id: exam-return-mcq
+    type: mcq
+    skills: [map-in-pandas-scoring]
+    difficulty: 2
+    tags: [code]
+    generator: examQ
+    prompt: |
+      In `lr_predict`, the line inside the loop is `return pd.DataFrame(lr_model.predict(pdf))` instead of `yield ...`.
+      What does `mapInPandas(lr_predict, "prediction DOUBLE").show()` do?
+    options:
+      - 'Fails with UDF_RETURN_TYPE: it should be an iterator of pandas.DataFrame'
+      - 'Scores only the first batch of every partition'
+      - 'Works exactly like the yield version'
+      - 'Fails with RESULT_COLUMN_NAMES_MISMATCH'
+    answer: 0
+    optionFeedback:
+      '1': 'Spark checks what comes back; one returned DataFrame is not an iterator of DataFrames.'
+      '2': '`return` and `yield` differ: Spark rejects the returned DataFrame.'
+      '3': 'The unnamed column 0 is matched by position; the problem is the return type.'
+    hints:
+      - 'What type does mapInPandas expect the function to produce?'
+    explanation: The real run fails with `[UDF_RETURN_TYPE] ... should be iterator of pandas.DataFrame, but is iterator of int`.
+
+  - id: exam-tool-mcq
+    type: mcq
+    skills: [choose-approach]
+    difficulty: 2
+    tags: [application]
+    generator: examQ
+    prompt: |
+      The fleet now wants **one** fare model trained on every trip of the last five years, far more data than one
+      machine can hold. Which approach fits?
+    options:
+      - 'An MLlib model trained on the whole Spark table'
+      - 'GridSearchCV on the joblibspark backend'
+      - 'groupby(''PULocationID'').applyInPandas with scikit-learn'
+      - 'toPandas() and LinearRegression on the driver'
+    answer: 0
+    optionFeedback:
+      '1': 'joblibspark spreads many fits, but each fit still needs all its rows on one machine.'
+      '2': 'That gives one model per zone, not one model.'
+      '3': 'toPandas() pulls every row onto the driver, which cannot hold them.'
+    hints:
+      - 'One model or many? Does the data fit on one machine?'
+    explanation: One model on data no single machine can hold is MLlib's job; distributed scikit-learn runs many small fits or predictions.

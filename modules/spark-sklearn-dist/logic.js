@@ -1050,6 +1050,101 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // MOCK EXAM: one data draw per attempt (examData), one generator for the story and every item (examQ).
+  // Every answer comes from the fns above (batchPlan, gridPlan, splitPlan, slotPlan) or the linear formula.
+  // ==========================================================================================
+  const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); };
+  function examData(rng) {
+    for (;;) {
+      // the trips table for problem 2 (zone ids are text, as read with header=True)
+      const zones = rng.sample(ZPOOL, 3).sort((a, b) => Number(a) - Number(b));
+      const n = 10;
+      const tz = Array.from({ length: n }, () => rng.pick(zones));
+      const counts = zones.map((z) => tz.filter((x) => x === z).length);
+      if (counts.some((c) => c < 2)) continue;
+      const biggest = Math.max(...counts);
+      if (counts.filter((c) => c === biggest).length > 1) continue;
+      const dist = Array.from({ length: n }, () => rng.int(5, 120) / 10);
+      const pc = Array.from({ length: n }, () => rng.int(1, 4));
+      const pay = Array.from({ length: n }, () => rng.pick([1, 2]));
+      // partitions and batches for problem 1
+      const P = rng.int(3, 4);
+      const sizes = Array.from({ length: P }, () => rng.int(10, 30));
+      const B = rng.int(4, 9);
+      const plan = batchPlan({ sizes, batchSize: B });
+      const N = plan.rows;
+      const pooled = ceilDiv(N, B);
+      const floorSum = sumOf(sizes.map((s) => Math.floor(s / B)));
+      if (new Set([P, plan.total, pooled, floorSum, N]).size < 5) continue;
+      // a fitted model and one trip to score (problem 1)
+      const b0 = rng.int(5, 16) / 2;
+      const b1 = rng.int(1, 8) * 5 / 100;
+      const b2 = rng.int(20, 30) / 10;
+      const b3 = -rng.int(1, 6) / 2;
+      const t = rng.int(0, n - 1);
+      const x = [pc[t], dist[t], pay[t]];
+      const y = b0 + b1 * x[0] + b2 * x[1] + b3 * x[2];
+      const noIntercept = y - b0;
+      const signFlip = y - 2 * b3 * x[2];
+      const swapped = b0 + b1 * x[0] + b2 * x[2] + b3 * x[1];
+      if ([noIntercept, signFlip, swapped].some((w) => Math.abs(w - y) < 0.05)) continue;
+      // grid search for problem 3
+      const depths = rng.sample([2, 3, 5, 8, 10, 20], rng.int(2, 4)).sort((a, b) => a - b);
+      const trees = rng.sample([20, 50, 100, 200], rng.int(2, 3)).sort((a, b) => a - b);
+      const cv = rng.pick([3, 4, 5]);
+      const rows = rng.int(30, 80);
+      const sp = splitPlan({ n: rows, testSize: 0.25, cv });
+      if (rows % 4 === 0 || sp.nTrain % cv === 0) continue;
+      const g = gridPlan({ sizes: [depths.length, trees.length], cv, refit: true });
+      const nJobs = rng.pick([3, 4, 8]);
+      if (g.searchFits % nJobs === 0) continue;
+      const sumGrid = (depths.length + trees.length) * cv + 1;
+      if (sumGrid === g.fits || g.candidates + 1 === g.fits) continue;
+      return { zones, tz, counts, biggest, dist, pc, pay, n, P, sizes, B, plan, N, pooled, floorSum, b0, b1, b2, b3, t, x, y, noIntercept, signFlip, swapped,
+        depths, trees, cv, rows, sp, g, nJobs, sumGrid };
+    }
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const busiest = slotPlan({ fits: d.g.searchFits, nJobs: d.nJobs }).busiest;
+    const tripsMd = [mdRow(['trip', 'PULocationID', 'passenger_count', 'trip_distance', 'payment_type']), mdRow(['---:', '---:', '---:', '---:', '---:']),
+      ...d.tz.map((z, i) => mdRow([String(i + 1), `'${z}'`, String(d.pc[i]), String(d.dist[i]), String(d.pay[i])]))].join('\n');
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify([d.tz, d.dist, d.pc, d.pay, d.sizes, d.B, d.b0, d.b1, d.b2, d.b3, d.t, d.depths, d.trees, d.cv, d.rows, d.nJobs])),
+        tripsMd, nTrips: d.n, zonesText: listText(d.zones), countsText: d.zones.map((z, i) => `${z}: ${d.counts[i]}`).join(', '),
+        G: d.zones.length, biggest: d.biggest, nTripsAll: d.n,
+        P: d.P, sizesText: listText(d.sizes), B: d.B, N: d.N, total: d.plan.total, perText: d.plan.perText, pooled: d.pooled, floorSum: d.floorSum, calls: d.P,
+        perList: d.plan.perPartition.map((b, p) => `⌈${d.sizes[p]}/${d.B}⌉ = ${b}`).join(', '),
+        b0: d.b0, b1: d.b1, b2: d.b2, b3: d.b3, trip: d.t + 1, xpc: d.x[0], xdist: d.x[1], xpay: d.x[2],
+        y: d.y, noIntercept: d.noIntercept, signFlip: d.signFlip, swapped: d.swapped,
+        t1: d.b1 * d.x[0], t2: d.b2 * d.x[1], t3: d.b3 * d.x[2],
+        depthsText: d.depths.join(', '), treesText: d.trees.join(', '), nDepths: d.depths.length, nTrees: d.trees.length, cv: d.cv, rows: d.rows,
+        quarter: 0.25 * d.rows, nTest: d.sp.nTest, nTrain: d.sp.nTrain, first: d.sp.first, foldText: d.sp.foldText, floorTest: Math.floor(0.25 * d.rows),
+        candidates: d.g.candidates, searchFits: d.g.searchFits, fits: d.g.fits, sumGrid: d.sumGrid, noFolds: d.g.candidates + 1,
+        nJobs: d.nJobs, busiest, floorShare: Math.floor(d.g.searchFits / d.nJobs), lastFold: d.sp.last,
+      },
+      misconceptions: [
+        { var: 'total', for: ['calls'], feedback: 'That counts batches. The function is **called** once per partition.' },
+        { var: 'pooled', for: ['total'], feedback: 'Batches never cross partitions: split each partition on its own.' },
+        { var: 'calls', for: ['total'], feedback: 'That is the number of calls, one per partition; the loop runs once per batch.' },
+        { var: 'floorSum', for: ['total'], feedback: 'Round up: the leftover rows of a partition form one more batch.' },
+        { var: 'noIntercept', for: ['y'], feedback: 'Add the intercept $b_0$.' },
+        { var: 'signFlip', for: ['y'], feedback: 'The payment coefficient is negative; keep the minus sign.' },
+        { var: 'swapped', for: ['y'], feedback: '`coef_` follows the column order: passengers, distance, payment type.' },
+        { var: 'nTripsAll', for: ['G'], feedback: 'One row per **group** (zone), not per trip.' },
+        { var: 'G', for: ['biggest'], feedback: 'That is the number of groups. The biggest group\'s fit sees all of that zone\'s trips.' },
+        { var: 'floorTest', for: ['nTest'], feedback: 'scikit-learn rounds the test part **up**.' },
+        { var: 'lastFold', for: ['first'], feedback: 'The leftover rows go one each to the **first** folds.' },
+        { var: 'searchFits', for: ['fits'], feedback: 'Add the refit of the best candidate (refit=True by default).' },
+        { var: 'sumGrid', for: ['fits'], feedback: 'Multiply the list lengths; candidates are combinations.' },
+        { var: 'noFolds', for: ['fits'], feedback: 'Each candidate is fitted once per fold.' },
+        { var: 'floorShare', for: ['busiest'], feedback: 'Round up: the leftover fits still run on some slot.' },
+      ],
+    };
+  }
+
   return {
     fns: {
       realCell, realCells, tripsView, driverFit, predictTrip,
@@ -1057,6 +1152,6 @@ export default function register(sdk) {
       zoneSheet, zonePredict, zoneWalk, fitModelsTrace, zoneFitVsReal, r2Calc, r2Sheet, r2Trace,
       gridSheet, gridWalk, gridPlan, gridTrace, splitPlan, slotPlan,
     },
-    generators: { predictQ, batchesQ, batchErrorQ, groupsQ, gridQ, splitQ, r2Q, slotsQ, caseQ },
+    generators: { predictQ, batchesQ, batchErrorQ, groupsQ, gridQ, splitQ, r2Q, slotsQ, caseQ, examQ },
   };
 }

@@ -26,7 +26,7 @@ skills:
     description: 'randomSplit with weights and a seed; why the sizes are only roughly the weights; why the split depends on partitions.'
   - id: fit-transform
     label: Estimators, models and transform
-    description: 'fit returns a new model object; transform adds prediction columns; there is no predict method.'
+    description: 'fit returns a new model object; transform scores a DataFrame by adding prediction columns; the estimator has no predict, and a model''s predict takes one vector.'
   - id: prob-columns
     label: rawPrediction, probability and prediction
     description: 'How logistic regression turns features into three scores, softmax probabilities and one predicted class.'

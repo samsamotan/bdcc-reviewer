@@ -79,6 +79,11 @@ export default function register(sdk) {
     "out": "",
     "err": "Traceback (most recent call last):\n  ...\n  Cell lr.predict_missing, line 1\nAttributeError: 'LogisticRegression' object has no attribute 'predict'"
    },
+   "lr.predict_vector": {
+    "code": "from pyspark.ml.linalg import Vectors\nlr_model.predict(Vectors.dense([3.2, 1.0, 8.0]))",
+    "out": "1.0\n",
+    "err": null
+   },
    "lr.family": {
     "code": "print(lr.getFamily())\nprint(lr_model.numClasses, lr_model.numFeatures)",
     "out": "auto\n3 3\n",
@@ -161,7 +166,7 @@ export default function register(sdk) {
    },
    "dt.fit": {
     "code": "from pyspark.ml.classification import DecisionTreeClassifier\ndt = DecisionTreeClassifier(featuresCol='features', labelCol='tip_level', maxDepth=3)\ndt_model = dt.fit(train_v)\nprint(dt_model.toDebugString)",
-    "out": "DecisionTreeClassificationModel: uid=DecisionTreeClassifier_9e5820419c16, depth=3, numNodes=9, numClasses=3, numFeatures=3\n  If (feature 0 <= 3.3499999999999996)\n   If (feature 2 <= 20.5)\n    Predict: 0.0\n   Else (feature 2 > 20.5)\n    Predict: 1.0\n  Else (feature 0 > 3.3499999999999996)\n   If (feature 0 <= 6.25)\n    If (feature 0 <= 3.7)\n     Predict: 2.0\n    Else (feature 0 > 3.7)\n     Predict: 1.0\n   Else (feature 0 > 6.25)\n    Predict: 2.0\n\n",
+    "out": "DecisionTreeClassificationModel: uid=DecisionTreeClassifier_23172c7be124, depth=3, numNodes=9, numClasses=3, numFeatures=3\n  If (feature 0 <= 3.3499999999999996)\n   If (feature 2 <= 20.5)\n    Predict: 0.0\n   Else (feature 2 > 20.5)\n    Predict: 1.0\n  Else (feature 0 > 3.3499999999999996)\n   If (feature 0 <= 6.25)\n    If (feature 0 <= 3.7)\n     Predict: 2.0\n    Else (feature 0 > 3.7)\n     Predict: 1.0\n   Else (feature 0 > 6.25)\n    Predict: 2.0\n\n",
     "err": null
    },
    "dt.eval": {
@@ -246,7 +251,7 @@ export default function register(sdk) {
    },
    "pipe.stages": {
     "code": "pipe_model.stages",
-    "out": "[StringIndexerModel: uid=StringIndexer_ab6461a7553e, handleInvalid=error, VectorAssembler_51924ce5a760, LogisticRegressionModel: uid=LogisticRegression_53ae77413b2f, numClasses=3, numFeatures=4]\n",
+    "out": "[StringIndexerModel: uid=StringIndexer_dc82a97bc418, handleInvalid=error, VectorAssembler_acb1c571a9a8, LogisticRegressionModel: uid=LogisticRegression_1c501e5ac1df, numClasses=3, numFeatures=4]\n",
     "err": null
    },
    "pipe.labels": {
@@ -267,7 +272,7 @@ export default function register(sdk) {
    "pipe.unseen": {
     "code": "new_trip = spark.createDataFrame([(41, 'Bronx', 18, 1, 3.2)], ['trip_id', 'pickup', 'hour', 'passengers', 'distance'])\npipe_model.transform(new_trip).select('trip_id', 'prediction').show()",
     "out": "",
-    "err": "Traceback (most recent call last):\n  ...\n  Cell pipe.unseen, line 2\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3109.showString.\n: org.apache.spark.SparkException: [FAILED_EXECUTE_UDF] User defined function (`StringIndexerModel$$Lambda$5525/0x00007ca67d6163f0`: (string) => double) failed due to: org.apache.spark.SparkException: Unseen label: Bronx. To handle unseen labels, set Param handleInvalid to keep.. SQLSTATE: 39000\n\t..."
+    "err": "Traceback (most recent call last):\n  ...\n  Cell pipe.unseen, line 2\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3110.showString.\n: org.apache.spark.SparkException: [FAILED_EXECUTE_UDF] User defined function (`StringIndexerModel$$Lambda$5526/0x00007e332d60b6a8`: (string) => double) failed due to: org.apache.spark.SparkException: Unseen label: Bronx. To handle unseen labels, set Param handleInvalid to keep.. SQLSTATE: 39000\n\t..."
    },
    "pipe.keep": {
     "code": "pipe_keep = Pipeline(stages=[\n    StringIndexer(inputCol='pickup', outputCol='pickup_idx', handleInvalid='keep'),\n    VectorAssembler(inputCols=['distance', 'passengers', 'hour', 'pickup_idx'], outputCol='features'),\n    LogisticRegression(labelCol='tip_level'),\n])\npipe_keep.fit(train).transform(new_trip).select('trip_id', 'pickup', 'pickup_idx', 'prediction').show()",
@@ -286,23 +291,23 @@ export default function register(sdk) {
    },
    "save.listing": {
     "code": "import os\nfor root, dirs, files in sorted(os.walk('tip-model')):\n    print(root)\n    for f in sorted(files):\n        print('   ', f)",
-    "out": "tip-model\ntip-model/metadata\n    ._SUCCESS.crc\n    .part-00000-b6c4a0e0-fe41-43bd-9669-713229ceb407-c000.txt.crc\n    _SUCCESS\n    part-00000-b6c4a0e0-fe41-43bd-9669-713229ceb407-c000.txt\ntip-model/stages\ntip-model/stages/0_StringIndexer_ab6461a7553e\ntip-model/stages/0_StringIndexer_ab6461a7553e/data\n    ._SUCCESS.crc\n    .part-00000-a367165a-5920-4bb9-9b03-150d6de38f45-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-a367165a-5920-4bb9-9b03-150d6de38f45-c000.snappy.parquet\ntip-model/stages/0_StringIndexer_ab6461a7553e/metadata\n    ._SUCCESS.crc\n    .part-00000-b6a8f1a8-7a56-44c4-8fac-338c2fce2e1d-c000.txt.crc\n    _SUCCESS\n    part-00000-b6a8f1a8-7a56-44c4-8fac-338c2fce2e1d-c000.txt\ntip-model/stages/1_VectorAssembler_51924ce5a760\ntip-model/stages/1_VectorAssembler_51924ce5a760/metadata\n    ._SUCCESS.crc\n    .part-00000-5d6f0fbc-4277-4697-af64-cc4847619cf4-c000.txt.crc\n    _SUCCESS\n    part-00000-5d6f0fbc-4277-4697-af64-cc4847619cf4-c000.txt\ntip-model/stages/2_LogisticRegression_53ae77413b2f\ntip-model/stages/2_LogisticRegression_53ae77413b2f/data\n    ._SUCCESS.crc\n    .part-00000-9ac0d45a-dbf3-4858-ae68-40ae46fa6620-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-9ac0d45a-dbf3-4858-ae68-40ae46fa6620-c000.snappy.parquet\ntip-model/stages/2_LogisticRegression_53ae77413b2f/metadata\n    ._SUCCESS.crc\n    .part-00000-66a34278-904e-46d4-a71b-b95746bf4076-c000.txt.crc\n    _SUCCESS\n    part-00000-66a34278-904e-46d4-a71b-b95746bf4076-c000.txt\n",
+    "out": "tip-model\ntip-model/metadata\n    ._SUCCESS.crc\n    .part-00000-f7eea1a4-cef0-4770-9d00-4eddde48d3f1-c000.txt.crc\n    _SUCCESS\n    part-00000-f7eea1a4-cef0-4770-9d00-4eddde48d3f1-c000.txt\ntip-model/stages\ntip-model/stages/0_StringIndexer_dc82a97bc418\ntip-model/stages/0_StringIndexer_dc82a97bc418/data\n    ._SUCCESS.crc\n    .part-00000-4127a6de-ace5-4a98-88cb-2f1b84b79f06-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-4127a6de-ace5-4a98-88cb-2f1b84b79f06-c000.snappy.parquet\ntip-model/stages/0_StringIndexer_dc82a97bc418/metadata\n    ._SUCCESS.crc\n    .part-00000-183a646c-5097-4394-b5f6-60d3d3df1118-c000.txt.crc\n    _SUCCESS\n    part-00000-183a646c-5097-4394-b5f6-60d3d3df1118-c000.txt\ntip-model/stages/1_VectorAssembler_acb1c571a9a8\ntip-model/stages/1_VectorAssembler_acb1c571a9a8/metadata\n    ._SUCCESS.crc\n    .part-00000-52423ac6-7595-4d95-b11b-e01489f68579-c000.txt.crc\n    _SUCCESS\n    part-00000-52423ac6-7595-4d95-b11b-e01489f68579-c000.txt\ntip-model/stages/2_LogisticRegression_1c501e5ac1df\ntip-model/stages/2_LogisticRegression_1c501e5ac1df/data\n    ._SUCCESS.crc\n    .part-00000-70635c73-6357-4a10-95e9-5b9b6c63d544-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-70635c73-6357-4a10-95e9-5b9b6c63d544-c000.snappy.parquet\ntip-model/stages/2_LogisticRegression_1c501e5ac1df/metadata\n    ._SUCCESS.crc\n    .part-00000-ac14581f-bfda-4920-acfc-2b7897fe0f68-c000.txt.crc\n    _SUCCESS\n    part-00000-ac14581f-bfda-4920-acfc-2b7897fe0f68-c000.txt\n",
     "err": null
    },
    "save.pipe_listing": {
     "code": "for root, dirs, files in sorted(os.walk('tip-pipeline')):\n    print(root)\n    for f in sorted(files):\n        print('   ', f)",
-    "out": "tip-pipeline\ntip-pipeline/metadata\n    ._SUCCESS.crc\n    .part-00000-05dd6aab-72b7-48ff-a1a1-6e48eedcffaa-c000.txt.crc\n    _SUCCESS\n    part-00000-05dd6aab-72b7-48ff-a1a1-6e48eedcffaa-c000.txt\ntip-pipeline/stages\ntip-pipeline/stages/0_StringIndexer_ab6461a7553e\ntip-pipeline/stages/0_StringIndexer_ab6461a7553e/metadata\n    ._SUCCESS.crc\n    .part-00000-2b35ade2-d80c-4d08-91b9-3485895d457d-c000.txt.crc\n    _SUCCESS\n    part-00000-2b35ade2-d80c-4d08-91b9-3485895d457d-c000.txt\ntip-pipeline/stages/1_VectorAssembler_51924ce5a760\ntip-pipeline/stages/1_VectorAssembler_51924ce5a760/metadata\n    ._SUCCESS.crc\n    .part-00000-d85e177c-90f7-4173-9ac4-db54e6f3046c-c000.txt.crc\n    _SUCCESS\n    part-00000-d85e177c-90f7-4173-9ac4-db54e6f3046c-c000.txt\ntip-pipeline/stages/2_LogisticRegression_53ae77413b2f\ntip-pipeline/stages/2_LogisticRegression_53ae77413b2f/metadata\n    ._SUCCESS.crc\n    .part-00000-7736289f-0353-4822-bfe7-bcf4cacbaca5-c000.txt.crc\n    _SUCCESS\n    part-00000-7736289f-0353-4822-bfe7-bcf4cacbaca5-c000.txt\n",
+    "out": "tip-pipeline\ntip-pipeline/metadata\n    ._SUCCESS.crc\n    .part-00000-2e1cdc03-8aaa-4032-a754-e9cebc4e689a-c000.txt.crc\n    _SUCCESS\n    part-00000-2e1cdc03-8aaa-4032-a754-e9cebc4e689a-c000.txt\ntip-pipeline/stages\ntip-pipeline/stages/0_StringIndexer_dc82a97bc418\ntip-pipeline/stages/0_StringIndexer_dc82a97bc418/metadata\n    ._SUCCESS.crc\n    .part-00000-f1cb283f-779e-451a-8ead-2e4cb156704c-c000.txt.crc\n    _SUCCESS\n    part-00000-f1cb283f-779e-451a-8ead-2e4cb156704c-c000.txt\ntip-pipeline/stages/1_VectorAssembler_acb1c571a9a8\ntip-pipeline/stages/1_VectorAssembler_acb1c571a9a8/metadata\n    ._SUCCESS.crc\n    .part-00000-74e9f3ec-fc9b-4674-b2d2-831f3aa7f174-c000.txt.crc\n    _SUCCESS\n    part-00000-74e9f3ec-fc9b-4674-b2d2-831f3aa7f174-c000.txt\ntip-pipeline/stages/2_LogisticRegression_1c501e5ac1df\ntip-pipeline/stages/2_LogisticRegression_1c501e5ac1df/metadata\n    ._SUCCESS.crc\n    .part-00000-98f65a53-66a9-4730-b1a5-3951c9408955-c000.txt.crc\n    _SUCCESS\n    part-00000-98f65a53-66a9-4730-b1a5-3951c9408955-c000.txt\n",
     "err": null
    },
    "save.metadata": {
     "code": "import glob\nprint(open(glob.glob('tip-model/metadata/part-*')[0]).read())",
-    "out": "{\"class\":\"org.apache.spark.ml.PipelineModel\",\"timestamp\":1796119464414,\"sparkVersion\":\"4.0.5\",\"uid\":\"PipelineModel_9467ac37ffd4\",\"paramMap\":{\"stageUids\":[\"StringIndexer_ab6461a7553e\",\"VectorAssembler_51924ce5a760\",\"LogisticRegression_53ae77413b2f\"]},\"defaultParamMap\":{}}\n\n",
+    "out": "{\"class\":\"org.apache.spark.ml.PipelineModel\",\"timestamp\":1796121433582,\"sparkVersion\":\"4.0.5\",\"uid\":\"PipelineModel_18d680468401\",\"paramMap\":{\"stageUids\":[\"StringIndexer_dc82a97bc418\",\"VectorAssembler_acb1c571a9a8\",\"LogisticRegression_1c501e5ac1df\"]},\"defaultParamMap\":{}}\n\n",
     "err": null
    },
    "save.again": {
     "code": "pipe_model.save('tip-model')",
     "out": "",
-    "err": "Traceback (most recent call last):\n  ...\n  Cell save.again, line 1\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3550.save.\n: java.io.IOException: Path tip-model already exists. To overwrite it, please use write.overwrite().save(path) for Scala and use write().overwrite().save(path) for Java and Python.\n\t..."
+    "err": "Traceback (most recent call last):\n  ...\n  Cell save.again, line 1\n  ...\npy4j.protocol.Py4JJavaError: An error occurred while calling o3551.save.\n: java.io.IOException: Path tip-model already exists. To overwrite it, please use write.overwrite().save(path) for Scala and use write().overwrite().save(path) for Java and Python.\n\t..."
    },
    "save.overwrite": {
     "code": "pipe_model.write().overwrite().save('tip-model')\nprint('saved again')",
@@ -321,7 +326,7 @@ export default function register(sdk) {
    },
    "load.pipe": {
     "code": "pipe2 = Pipeline.load('tip-pipeline')\nprint(type(pipe2))\npipe2.getStages()",
-    "out": "<class 'pyspark.ml.pipeline.Pipeline'>\n[StringIndexer_ab6461a7553e, VectorAssembler_51924ce5a760, LogisticRegression_53ae77413b2f]\n",
+    "out": "<class 'pyspark.ml.pipeline.Pipeline'>\n[StringIndexer_dc82a97bc418, VectorAssembler_acb1c571a9a8, LogisticRegression_1c501e5ac1df]\n",
     "err": null
    },
    "load.wrong": {
@@ -341,7 +346,7 @@ export default function register(sdk) {
    },
    "save.lr": {
     "code": "lr_model.save('lr-model')\nfor root, dirs, files in sorted(os.walk('lr-model')):\n    print(root)\n    for f in sorted(files):\n        print('   ', f)",
-    "out": "lr-model\nlr-model/data\n    ._SUCCESS.crc\n    .part-00000-769d73a4-f450-45b9-96ce-55b385f592f6-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-769d73a4-f450-45b9-96ce-55b385f592f6-c000.snappy.parquet\nlr-model/metadata\n    ._SUCCESS.crc\n    .part-00000-989b3751-b26a-49bc-b15c-8555e827de66-c000.txt.crc\n    _SUCCESS\n    part-00000-989b3751-b26a-49bc-b15c-8555e827de66-c000.txt\n",
+    "out": "lr-model\nlr-model/data\n    ._SUCCESS.crc\n    .part-00000-bf565d79-3e4e-4d35-ac72-ae050257d0c4-c000.snappy.parquet.crc\n    _SUCCESS\n    part-00000-bf565d79-3e4e-4d35-ac72-ae050257d0c4-c000.snappy.parquet\nlr-model/metadata\n    ._SUCCESS.crc\n    .part-00000-22c5d456-9d81-4c63-b73d-68b5d26acb1d-c000.txt.crc\n    _SUCCESS\n    part-00000-22c5d456-9d81-4c63-b73d-68b5d26acb1d-c000.txt\n",
     "err": null
    },
    "load.lr": {

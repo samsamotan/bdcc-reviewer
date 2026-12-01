@@ -161,7 +161,7 @@ templates:
       pred = lr_model.__BLANK_2__(test_v)
     blanks:
       '1': { accept: [fit], hint: 'The estimator method that learns.' }
-      '2': { accept: [transform], hint: 'Spark models have no predict method.' }
+      '2': { accept: [transform], hint: 'The method that scores a whole DataFrame.' }
     hints: ['An estimator learns with one method and returns a model; the model adds columns with another.']
     explanation: '`fit` returns a new `LogisticRegressionModel`; its `transform` adds the prediction columns. `lr.predict(...)` fails with AttributeError.'
 
@@ -175,11 +175,10 @@ templates:
     items:
       - 'Read the CSV into a DataFrame'
       - 'Split it with `randomSplit([0.7, 0.3], seed=143)`'
-      - 'Build the features column with `VectorAssembler`'
       - 'Call `fit` on the training rows'
       - 'Call `transform` on the test rows'
       - 'Score the predictions with an evaluator'
-    explanation: Split before fitting, fit on training rows only, then transform and score the unseen test rows.
+    explanation: Split before fitting, fit on training rows only, then transform and score the unseen test rows. (Building the features column with `VectorAssembler` can go before or after the split, because it learns nothing.)
 
   # =================================================================== prob-columns
   - id: softmax-numeric
@@ -406,6 +405,24 @@ templates:
       - Pair every tipped trip with every untipped trip.
       - Count the pairs where the tipped trip has the higher score (a tie counts 0.5), then divide by the number of pairs.
     explanation: 'Wins {=wins} and ties {=ties} over $ {=nPos} \times {=nNeg} = {=total}$ pairs: AUC $= {=auc|3}$.'
+
+  - id: auc-tie-numeric
+    type: numeric
+    skills: [class-metrics]
+    difficulty: 3
+    tags: [math]
+    generator: aucQ
+    lessonRef: { tab: math-code, id: auc-pairs }
+    prompt: |
+      A binary classifier scored these trips (1 = tipped). Two trips share a score. Compute the [[roc-auc]] that
+      `BinaryClassificationEvaluator` reports, to 3 decimal places.
+
+      {=md}
+    answer: { var: auc, tol: 0.002 }
+    hints:
+      - List every (tipped, untipped) pair.
+      - A pair where the tipped trip scores higher counts 1; a tie counts 0.5; otherwise 0. Divide by the number of pairs.
+    explanation: 'Wins {=wins}, ties {=ties} (each worth 0.5), over $ {=nPos} \times {=nNeg} = {=total}$ pairs: AUC $= {=auc|3}$.'
 
   - id: evaluator-default-mcq
     type: mcq

@@ -11,7 +11,7 @@ scenes:
       - { fn: realCells, in: { keys: [feat.assemble] }, out: fa }
       - { fn: realCells, in: { keys: [lr.fit] }, out: lf }
       - { fn: realCells, in: { keys: [lr.predict_missing] }, out: lp }
-      - { fn: realCells, in: { keys: [lr.unchanged, lr.transform] }, out: lt }
+      - { fn: realCells, in: { keys: [lr.unchanged, lr.transform, lr.predict_vector] }, out: lt }
     stage:
       - id: rides
         widget: Matrix
@@ -78,22 +78,22 @@ scenes:
           type: predict
           question: 'What does `lr.predict(test_v)` do?'
           options:
-            - 'It fails: LogisticRegression has no predict method'
+            - 'It fails: the estimator LogisticRegression has no predict method'
             - 'It returns the predictions as a list'
             - 'It fits and predicts in one go'
             - 'It returns a DataFrame with a prediction column'
           answer: 0
           optionFeedback:
-            '1': 'Spark has no predict on estimators or on DataFrame models.'
+            '1': 'The untrained estimator cannot predict anything; it has no predict at all.'
             '2': 'There is no fit-and-predict shortcut either.'
-            '3': 'That is what `lr_model.transform(test_v)` does.'
-          explain: 'Spark predicts with `transform` on the fitted model.'
+            '3': 'That is what `lr_model.transform(test_v)` does, on the fitted model.'
+          explain: 'An estimator only learns. Scoring a DataFrame is `transform` on the fitted model.'
       - say: |
-          Right: `AttributeError`. Predicting is `lr_model.transform(test_v)`. It keeps every column of `test_v` and adds
-          three new ones. The next scenes read those three columns.
+          Right: `AttributeError`. To score a DataFrame, call `lr_model.transform(test_v)`: it keeps every column and
+          adds three new ones. The fitted model's own `predict` takes just one features vector, as the last cell shows.
         hide: [fit-cell]
         show: [predict-cell, transform-cell]
-    takeaway: 'An estimator''s fit returns a new model; the model''s transform adds prediction columns. There is no predict.'
+    takeaway: 'An estimator''s fit returns a new model; the model''s transform scores a whole DataFrame by adding prediction columns.'
 
   # =================================================================== 2. randomSplit
   - id: hold-out
@@ -529,6 +529,10 @@ scenes:
       - id: shares
         widget: Matrix
         props: { rows: '@pc.table.rows', cols: '@pc.table.cols', values: '@pc.table.values', rowHeader: tip_level, title: 'All 40 labelled trips' }
+      - id: shares-full
+        widget: Matrix
+        hidden: true
+        props: { rows: '@pc.full.rows', cols: '@pc.full.cols', values: '@pc.full.values', rowHeader: tip_level, title: 'Shares and squared shares' }
       - id: levels-cell
         widget: Text
         region: side
@@ -572,7 +576,8 @@ scenes:
       - say: |
           The real run agrees: 0.35875. The course's rule asks the test accuracy to reach **1.25 × PCC** = 0.4484.
           Logistic regression's 0.5333 clears it.
-        show: [pcc-cell]
+        hide: [shares]
+        show: [shares-full, pcc-cell]
       - say: |
           A weak model fitted on `passengers` and `hour` only scored 0.4667 on the test trips.
         hide: [pcc-cell]

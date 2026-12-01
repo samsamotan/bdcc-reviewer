@@ -173,7 +173,7 @@ terms:
     related: [weighted-f1, roc-auc, rmse, accuracy]
   - id: confusion-matrix
     term: Confusion matrix
-    short: A small scoreboard that counts each guess by its real answer (rows) and the model's guess (columns). Its four boxes are TP, FN, FP, TN.
+    short: A small scoreboard that counts each guess by its real answer (rows) and the model's guess (columns), one box per pair of classes.
     long: |
       With three tip levels it has nine boxes. The diagonal holds the right guesses; [[accuracy]] and
       [[weighted-f1]] are both computed from it.
@@ -254,9 +254,11 @@ terms:
   - id: r-squared
     term: R-squared
     aka: [R², R2, coefficient of determination]
-    short: The share of the ups and downs in the answer that the model explains, from 0 (none) to 1 (all).
+    short: The share of the ups and downs in the answer that the model explains; 1 is perfect, 0 is no better than guessing the average.
     formula: '1 - \frac{\text{SSE}}{\text{SST}}'
-    long: SSE adds the model's squared misses; SST adds the misses of always guessing the mean. Spark's metric name is `r2`.
+    long: |
+      SSE adds the model's squared misses; SST adds the misses of always guessing the mean. On test rows it can even
+      drop below 0, when the model does worse than the mean. Spark's metric name is `r2`.
     related: [rmse, linear-regression]
   # ---------------------------------------------------------------- pipelines and saving (scene pipeline-to-disk)
   - id: ml-pipeline

@@ -367,6 +367,16 @@ export default function register(sdk) {
     "code": "from pyspark.ml.feature import Word2Vec\nw2v_model = Word2Vec(inputCol='filtered', outputCol='vec', vectorSize=3, minCount=2, seed=42).fit(filtered)\nw2v_model.getVectors().count()",
     "out": "3\n",
     "err": null
+   },
+   "app.c1.stop": {
+    "code": "from pyspark.ml.feature import StopWordsRemover\nStopWordsRemover(inputCol='review_body', outputCol='words').transform(reviews)",
+    "out": "",
+    "err": "Traceback (most recent call last):\n  ...\n  Cell app.c1.stop, line 2\n  ...\npyspark.errors.exceptions.captured.IllegalArgumentException: requirement failed: Input type must be array<string> but got string."
+   },
+   "app.c6.text": {
+    "code": "from pyspark.ml.feature import Word2Vec\nWord2Vec(inputCol='review_body', outputCol='vec', vectorSize=3, seed=42).fit(reviews)",
+    "out": "",
+    "err": "Traceback (most recent call last):\n  ...\n  Cell app.c6.text, line 2\n  ...\npyspark.errors.exceptions.captured.IllegalArgumentException: requirement failed: Column review_body must be of type equal to one of the following types: [array<string>, array<string>] but was actually of type string."
    }
   };
   const NUM = {"lec_corr":[[1,-0.14285714285714288,null,0.47521830587473524],[-0.14285714285714288,1,null,0.8029550685469661],[null,null,1,null],[0.47521830587473524,0.8029550685469661,null,1]],"fh":[[41,238,[1,14],[1,1]],[97,137,[0,22],[1,1]],[7,261,[19,23],[1,1]],[7,179,[7,23],[1,1]],[74,166,[20,31],[1,1]],[33,140,[13,30],[1,1]],[41,238,[1,14],[1,1]],[7,260,[8,23],[1,1]],[75,41,[7,22],[1,1]],[74,75,[20,24],[1,1]],[7,223,[19,23],[1,1]],[33,143,[1,30],[1,1]]],"pearson":[[1,0.9870894066766587,0.8877061950767111],[0.9870894066766587,1,0.9048384186019811],[0.8877061950767111,0.9048384186019811,1]],"spearman":[[1,0.9422080999150757,0.6671046811070743],[0.9422080999150757,1,0.7409124952938961],[0.6671046811070743,0.7409124952938961,1]],"summ":{"mean":[3.480833333333333,15.416666666666668,2.0083333333333333],"variance":[10.160571969696969,114.81060606060605,5.666851515151515],"count":12,"numNonZeros":[12,12,7],"max":[9.8,34.5,6.35],"min":[0.37,4,0]},"chi":{"p":[0.7353166906373405,0.21652222166103752],"df":[1,1],"s":[0.11428571428571428,1.527272727272727]},"std":{"std":[3.187565210265818,10.714971118048151],"mean":[3.480833333333333,15.416666666666668],"scaled":[[0.608614999860103,1.0732646754996436],[1.59369288623161,2.0532019879123613],[3.0744469065097992,3.2197940264989304],[0.11607605667434955,0.3733094523477021],[0.4392067009299712,0.7932825862388669],[2.5411244839519767,2.70649352952084],[0.5521455668833924,1.1199283570431062],[0.4737157988601833,0.7466189046954042],[0.48940175246482515,0.7466189046954042],[0.3137190720928366,0.5599641785215531],[0.6744960049995987,0.979937312412718],[2.2274054118591398,2.8931482556946913]],"centred":[[-0.48338880358304565,-0.3655321720904584],[0.5016890827884614,0.6144051403222596],[1.9824431030666503,1.7809971789088286],[-0.9759277467687991,-1.0654873952423998],[-0.6527971025131775,-0.6455142613512349],[1.4491206805088277,1.2676966819307383],[-0.5398582365597563,-0.3188684905469956],[-0.6182880045829654,-0.6921779428946977],[-0.6026020509783235,-0.6921779428946977],[-0.7782847313503121,-0.8788326690685487],[-0.41750779844354996,-0.4588595351773839],[1.1354016084159912,1.4543514081045892]]},"minmax":[[0.16648992576882288,0.24590163934426232],[0.49946977730646863,0.5901639344262295],[1,1],[0,0],[0.1092258748674443,0.14754098360655737],[0.8197242841993636,0.819672131147541],[0.1474019088016967,0.26229508196721313],[0.12089077412513255,0.13114754098360656],[0.12619300106044537,0.13114754098360656],[0.06680805938494166,0.06557377049180328],[0.18875927889713676,0.21311475409836067],[0.713679745493107,0.8852459016393444]],"htf":{"beach":1,"book":9,"boring":10,"characters":2,"great":14,"loved":13,"ok":5,"read":2,"reading":14,"slow":11,"stopped":2,"story":7},"idf":{"vocab":["great","story","boring","beach","read","book","reading","slow","characters","stopped","ok","loved"],"idf":[0.3364722366212129,0.5596157879354227,0.8472978603872037,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368,1.252762968495368],"docFreq":[4,3,2,1,1,1,1,1,1,1,1,1],"numDocs":6,"tfidf":[[0.6729444732424258,0.5596157879354227,0,0,0,1.252762968495368,0,0,0,0,0,0],[0,0.5596157879354227,0.8472978603872037,0,0,0,1.252762968495368,0,0,1.252762968495368,0,0],[0.3364722366212129,0,0,1.252762968495368,1.252762968495368,0,0,0,0,0,0,0],[0,0.5596157879354227,0.8472978603872037,0,0,0,0,1.252762968495368,0,0,0,0],[0.3364722366212129,0,0,0,0,0,0,0,1.252762968495368,0,0,1.252762968495368],[0.3364722366212129,0,0,0,0,0,0,0,0,0,1.252762968495368,0]]},"w2v":{"vectors":{"great":[-0.007738243788480759,0.13117559254169464,-0.15381629765033722],"story":[-0.0495455302298069,-0.05664290487766266,-0.14195221662521362],"boring":[-0.14904531836509705,0.15453648567199707,0.06048792600631714]},"out":[[["great","book","great","story"],[-0.016255504451692104,0.051427070051431656,-0.11239620298147202]],[["boring","story","stopped","reading"],[-0.049647712148725986,0.024473395198583603,-0.02036607265472412]],[["great","read","beach"],[-0.0025794145961602526,0.04372519751389821,-0.05127209921677907]],[["story","slow","boring"],[-0.06619694953163464,0.032631193598111466,-0.02715476353963216]],[["loved","great","characters"],[-0.0025794145961602526,0.04372519751389821,-0.05127209921677907]],[["ok","great"],[-0.0038691218942403793,0.06558779627084732,-0.07690814882516861]]]},"stopwords":["i","me","my","myself","we","our","ours","ourselves","you","your","yours","yourself","yourselves","he","him","his","himself","she","her","hers","herself","it","its","itself","they","them","their","theirs","themselves","what","which","who","whom","this","that","these","those","am","is","are","was","were","be","been","being","have","has","had","having","do","does","did","doing","a","an","the","and","but","if","or","because","as","until","while","of","at","by","for","with","about","against","between","into","through","during","before","after","above","below","to","from","up","down","in","out","on","off","over","under","again","further","then","once","here","there","when","where","why","how","all","any","both","each","few","more","most","other","some","such","no","nor","not","only","own","same","so","than","too","very","s","t","can","will","just","don","should","now","i'll","you'll","he'll","she'll","we'll","they'll","i'd","you'd","he'd","she'd","we'd","they'd","i'm","you're","he's","she's","it's","we're","they're","i've","we've","you've","they've","isn't","aren't","wasn't","weren't","haven't","hasn't","hadn't","don't","doesn't","didn't","won't","wouldn't","shan't","shouldn't","mustn't","can't","couldn't","cannot","could","here's","how's","let's","ought","that's","there's","what's","when's","where's","who's","why's","would"],"htf_more":{"great":14,"story":7,"boring":10,"book":9,"read":2,"beach":1,"slow":11,"loved":13,"ok":5,"fun":15,"plot":2,"bad":4,"good":8,"love":0,"hotel":7,"room":14,"clean":0,"staff":0,"food":13,"cold":0}};
@@ -439,6 +449,7 @@ export default function register(sdk) {
   }
   function finalLine(err) {
     const ls = String(err).split('\n');
+    for (let i = ls.length - 1; i >= 0; i--) if (/^[\w.$]+(Error|Exception)\b/.test(ls[i])) return ls[i];
     for (let i = ls.length - 1; i >= 0; i--) if (ls[i] && !/^\s/.test(ls[i])) return ls[i];
     return ls[ls.length - 1];
   }
@@ -1351,7 +1362,7 @@ export default function register(sdk) {
       const wrongMin = pearson({ x: s.rx, y: rMin }).r;
       const raw = pearson({ x, y }).r;
       const tied = s.ry[ti[0]], tiedMin = rMin[ti[0]];
-      if (near(wrongMin, s.rho, 0.03) || near(raw, s.rho, 0.03)) continue;
+      if (near(wrongMin, s.rho, 0.034) || near(raw, s.rho, 0.034)) continue;
       return { vars: { table: mdTable(['row', 'x', 'y'], range(n).map((i) => [i + 1, x[i], y[i]])), tiedValue: base, tied, tiedMin, tiedNext: tiedMin + 1, rho: s.rho, wrongMin, raw,
         rx: s.rx.join(', '), ry: s.ry.join(', ') },
         misconceptions: [
@@ -1438,7 +1449,11 @@ export default function register(sdk) {
       const k = rng.int(4, 9);
       const index = difficulty === 1 ? rng.int(0, k - 2) : pick(rng, [k - 1, rng.int(0, k - 2)]);
       const o = oneHot({ index, numCategories: k });
-      const optsRaw = [o.text, oneHot({ index, numCategories: k, dropLast: false }).text, sparseText(k - 1, [Math.max(0, index - 1)], [1]), index < k - 1 ? sparseText(k - 1, [], []) : sparseText(k - 1, [k - 2], [1])];
+      // distractors: dropLast=False, a neighbouring slot, and (for a middle index) the all-zero vector /
+      // (for the last index) a 1.0 in a slot that does not exist
+      const optsRaw = index === k - 1
+        ? [o.text, sparseText(k, [k - 1], [1]), sparseText(k - 1, [k - 2], [1]), sparseText(k - 1, [k - 1], [1])]
+        : [o.text, oneHot({ index, numCategories: k, dropLast: false }).text, sparseText(k - 1, [index > 0 ? index - 1 : index + 1], [1]), sparseText(k - 1, [], [])];
       if (new Set(optsRaw).size < 4) continue;
       const order = rng.shuffle([0, 1, 2, 3]);
       return { vars: { k, index, size: o.size, text: o.text, kMinus2: k - 2, isLast: index === k - 1, lastIndex: k - 1 },
@@ -1452,9 +1467,9 @@ export default function register(sdk) {
   // StandardScaler value x / s (sample std), 3 dp.
   function stdQ({ rng, difficulty }) {
     const scenes = [
-      { what: 'delivery times in minutes', unit: 'min' },
-      { what: 'room temperatures from four sensors, in °C', unit: '°C' },
-      { what: 'daily jeepney trips per driver', unit: 'trips' },
+      { what: 'delivery times in minutes' },
+      { what: 'room temperatures from several sensors, in °C' },
+      { what: 'daily jeepney trips per driver' },
     ];
     for (;;) {
       const n = difficulty === 1 ? 4 : 5;
@@ -1590,7 +1605,7 @@ export default function register(sdk) {
         kind === 0 ? `Scaled first value: $${x[0]} / ${f3(sWrong)} = ${f3(last)}$` : `Scaled first value: $(${x[0]} - ${f3(m)}) / ${f3(sRight)} = ${f3(last)}$`,
       ];
       return { vars: { values: x.join(', '), steps, wrong: kind === 0 ? 2 : 3, fix: kind === 0 ? sRight : lastRight, fixWrong: kind === 0 ? sWrong : last, kindText: kind === 0 ? 'the standard deviation' : 'the scaled value' },
-        misconceptions: [{ var: 'fixWrong', feedback: 'That repeats the mistake in the step you chose. Recompute it the way StandardScaler does.' }] };
+        misconceptions: [{ var: 'fixWrong', feedback: 'That repeats the mistake in the step you chose. Recompute it the way StandardScaler does.', for: 'fix' }] };
     }
   }
   // Case (difficulty 3): a café's 'drink' column and 'price' column, through StringIndexer, OneHotEncoder, StandardScaler.

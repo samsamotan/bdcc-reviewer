@@ -15,7 +15,7 @@ case:
     - { fn: reviewsView, in: {}, out: rv }
     - { fn: realCell, in: { key: tx.tok }, out: tok }
     - { fn: realCell, in: { key: tx.regex }, out: rgx }
-    - { fn: realCell, in: { key: tx.stop_wrong }, out: stw }
+    - { fn: realCell, in: { key: app.c1.stop }, out: stw }
     - { fn: realCell, in: { key: tx.stop }, out: stop }
     - { fn: realCell, in: { key: chain.missing }, out: miss }
     - { fn: realCell, in: { key: chain.ok }, out: cok }
@@ -25,7 +25,7 @@ case:
     - { fn: realCell, in: { key: tx.idf }, out: idf }
     - { fn: realCell, in: { key: w2v.default }, out: wdef }
     - { fn: realCell, in: { key: w2v.fit }, out: wfit }
-    - { fn: realCell, in: { key: w2v.string }, out: wstr }
+    - { fn: realCell, in: { key: app.c6.text }, out: wstr }
     - { fn: w2vView, in: {}, out: wv }
     - { fn: realCell, in: { key: w2v.show }, out: wshow }
   cells:

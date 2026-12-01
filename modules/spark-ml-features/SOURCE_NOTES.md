@@ -18,8 +18,8 @@
   12 lesson trips to `taxi12.csv` before the shown read.
 
 ## Real runs (how every learner-visible output was made)
-- Cells files `cells1.py` … `cells4.py` (build scratchpad, `mlf/`), each cell keyed `# %% key`, run in one namespace
-  per file. Output: `out1.json` … `out4.json`. Script `build_logic.mjs` copies them into `REAL` (code, out, err) and the
+- Cells files `cells1.py` … `cells5.py` (build scratchpad, `mlf/`), each cell keyed `# %% key`, run in one namespace
+  per file. Output: `out1.json` … `out5.json` (`out5` records the exact wrong lines of Application cells 1 and 6: `app.c1.stop`, `app.c6.text`). Script `build_logic.mjs` copies them into `REAL` (code, out, err) and the
   `num.*` cells into `NUM` (raw numbers, `NaN` → `null`) in logic.js. Nothing is typed by hand.
 - Error trimming: frames outside a cell become `  ...`. For a Py4J error (a Java exception) only the root-cause
   line ("Caused by: …", prefix removed) is kept, so no JVM addresses, object ids (`o237`) or the WSL IP appear; Java

@@ -891,6 +891,12 @@ templates:
       On another team's EMR cluster, a notebook job runs as `livy`, whose groups are {=groupsMd}. It tries to write a
       file into `{=path}`, owned by `{=owner}`, group `{=group}`, mode `{=mode}`. The HDFS admin group is
       `hdfsadmingroup`. Can it write, and why?
+    optionFeedback:
+      '0': 'Only members of `hdfsadmingroup` skip the bits. Check livy''s groups again.'
+      '1': 'The owner bits apply only when livy is the owner of the folder.'
+      '2': 'The group bits apply only when livy is not the owner and is in the folder''s group.'
+      '3': 'The other bits apply only when neither the owner rule nor the group rule fits.'
+      '4': 'Find the one triple that applies to livy, then look for a `w` in it.'
     hints:
       - 'Check the admin group first, then owner, then group, then everyone else; use only the first that applies.'
       - 'Mode is three triples: owner, group, other. Writing needs a `w` in the triple that applies.'

@@ -507,14 +507,30 @@ sections:
         title: The Python around it (real cells s.cte and s.cte_type)
         source: |
           def source_tone(actor):
-              """Return the SQL text for one actor code; nothing runs yet."""
               return f"""
-              WITH actor_events AS ( ... WHERE Actor1Code = '{actor}' OR Actor2Code = '{actor}' ),
-              ...
+              WITH actor_events AS (
+                  SELECT GlobalEventID FROM events
+                  WHERE Actor1Code = '{actor}' OR Actor2Code = '{actor}'
+              ),
+              articles AS (
+                  SELECT m.MentionSourceName, m.MentionIdentifier,
+                         AVG(m.MentionDocTone) AS tone
+                  FROM mentions m
+                  JOIN actor_events e ON m.GlobalEventID = e.GlobalEventID
+                  GROUP BY m.MentionSourceName, m.MentionIdentifier
+              )
+              SELECT MentionSourceName,
+                     COUNT(*) AS Articles,
+                     ROUND(AVG(tone), 2) AS `Average Tone`,
+                     ROUND(AVG(CASE WHEN tone < 0 THEN 1 ELSE 0 END), 2) AS `Negative Share`
+              FROM articles
+              GROUP BY MentionSourceName
+              ORDER BY Articles DESC, MentionSourceName
+              LIMIT 3
               """
 
           spark.sql(source_tone('PHL')).show()
-          type(source_tone('PHL'))   # <class 'str'>
+          type(source_tone('PHL'))   # <class 'str'> (real cell s.cte_type)
     links:
       - { anchor: cte1, label: 'CTE 1: the actor''s events' }
       - { anchor: cte2, label: 'CTE 2: one row per article' }

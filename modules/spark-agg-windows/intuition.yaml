@@ -387,8 +387,8 @@ scenes:
     derive:
       - { fn: idsView, in: { logs: '@edgarlogs' }, out: iv }
       - { fn: rankSheet, in: { logs: '@edgarlogs', upTo: '@rankUpTo', cols: [row_number] }, out: rs }
-      - { fn: realCells, in: { keys: [e.pairs_all, e.rownum_null] }, out: nulls }
-      - { fn: realCells, in: { keys: [e.rownum] }, out: rn }
+      - { fn: realCells, in: { keys: [e.pairs_all] }, out: nulls }
+      - { fn: realCells, in: { keys: [e.rownum_null, e.rownum] }, out: rn }
     stage:
       - id: ids
         widget: Matrix
@@ -426,7 +426,7 @@ scenes:
             '1': '1099303 has 2 evening requests; the three `/cgi-bin/` rows with no company make a bigger group.'
             '2': '1099404 has only 1.'
             '3': 'NULL has 3 and 1099303 has 2; no tie.'
-          explain: '`groupBy` makes NULL a group of its own, and it can win. The real run shows it.'
+          explain: '`groupBy` makes NULL a group of its own, and it can win. The real counts show it: NULL 3, 1099303 2.'
       - say: |
           So drop the NULLs first: `ids.dropna(subset=['cik'])`. Now the ranking. A **window function** looks at the
           rows of the same group, here the same day part, and computes a value for each row without merging them.
@@ -459,7 +459,7 @@ scenes:
           prompt: Play all 11 rows.
           target: player
           event: done
-      - say: The real run keeps one row per day part.
+      - say: 'The real runs: without `dropna` the evening goes to NULL; with it, one real company per day part.'
         show: [rn-out]
         gate:
           type: practice
@@ -804,7 +804,7 @@ scenes:
         show: [tones-out]
       - say: |
           Trap 2: a join written as a condition, `mentions.GlobalEventID == events.GlobalEventID`, keeps **both** key
-          columns. Then `both.select('GlobalEventID')`…
+          columns. Then we run `both.select('GlobalEventID')`.
         hide: [tones-out]
         gate:
           type: predict

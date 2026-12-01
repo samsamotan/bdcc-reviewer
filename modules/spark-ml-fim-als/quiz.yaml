@@ -259,7 +259,7 @@ templates:
     generator: ruleQ
     lessonRef: { tab: math-code, id: rule-metrics }
     prompt: |
-      What `confidence` would `associationRules` show for the rule {=ruleText}? Give it to 2 decimal places.
+      Compute the confidence of the rule {=ruleText} on these baskets, the way Spark fills the `confidence` column of `associationRules`. Give it to 2 decimal places.
     show:
       - { id: t, widget: TransactionTable, props: { transactions: '@transactions' } }
     answer: { var: confidence, tol: 0.006 }
@@ -277,7 +277,7 @@ templates:
     generator: ruleQ
     lessonRef: { tab: math-code, id: rule-metrics }
     prompt: |
-      What `lift` would `associationRules` show for {=ruleText} on these {=n} baskets? Give it to 2 decimal places.
+      Compute the lift of {=ruleText} on these {=n} baskets, the way Spark fills the `lift` column of `associationRules`. Give it to 2 decimal places.
     show:
       - { id: t, widget: TransactionTable, props: { transactions: '@transactions' } }
     answer: { var: lift, tol: 0.006 }
@@ -296,7 +296,7 @@ templates:
     generator: ruleQ
     lessonRef: { tab: math-code, id: rule-metrics }
     prompt: |
-      What number does the `support` column of `associationRules` show for {=ruleText}? Give it to 2 decimal places.
+      Compute the support of the rule {=ruleText}, the way Spark fills the `support` column of `associationRules`. Give it to 2 decimal places.
     show:
       - { id: t, widget: TransactionTable, props: { transactions: '@transactions' } }
     answer: { var: support, tol: 0.006 }
@@ -450,8 +450,8 @@ templates:
     generator: rulePharmacyQ
     lessonRef: { tab: math-code, id: rule-metrics }
     prompt: |
-      A pharmacy chain mines its receipts with FPGrowth. On the {=n} receipts below, what lift does Spark report
-      for {=ruleText}? Give it to 2 decimal places.
+      A pharmacy chain mines its receipts with FPGrowth. On the {=n} receipts below, compute the lift of
+      {=ruleText} as Spark defines it. Give it to 2 decimal places.
     show:
       - { id: t, widget: TransactionTable, props: { transactions: '@transactions' } }
     answer: { var: lift, tol: 0.006 }

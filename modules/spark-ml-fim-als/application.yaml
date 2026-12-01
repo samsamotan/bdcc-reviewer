@@ -109,7 +109,7 @@ case:
     - id: wrong-column
       title: 4. Suggestions at the till
       say: |
-        The till sends each cart to Spark as a DataFrame `df_carts` whose array column is called `trans`. Jo's
+        The till sends the carts to Spark as a DataFrame `df_carts` with columns `basket` (a number) and `trans` (the array of items). Jo's
         fitted model `fpgrowth_trained` was trained with `itemsCol='items'`.
       decision:
         type: mcq

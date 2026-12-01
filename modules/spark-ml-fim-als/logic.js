@@ -364,7 +364,7 @@ export default function register(sdk) {
     });
     return {
       rows: invoices, cols: ['items'],
-      values: invoices.map((inv) => [acc[inv].length ? texList(acc[inv]) : '']),
+      values: invoices.map((inv) => [acc[inv].length ? texList(mode === 'set' ? sortSet(acc[inv]) : acc[inv]) : '']),
       baskets: invoices.map((inv) => ({ id: inv, items: acc[inv].slice() })),
       nBaskets: invoices.length, skipped, dupInvoices, nDup: dupInvoices.length, filled: k,
     };
@@ -406,9 +406,9 @@ export default function register(sdk) {
       trace.push({
         label: dup ? `Line ${i + 1}: ${item} is already in invoice ${inv}; a set keeps one copy.` : `Line ${i + 1}: add ${item} to invoice ${inv}.`,
         code: 'add', math: 'add',
-        vars: { InvoiceNo: inv, item, basket: '{' + acc[inv].join(', ') + '}' },
+        vars: { InvoiceNo: inv, item, basket: '{' + sortSet(acc[inv]).join(', ') + '}' },
         ops: [{ role: 'lines', cmd: 'highlight', args: { sel: 'row:' + (i + 1), tone: dup ? 'warn' : 'accent' } },
-          { role: 'baskets', cmd: 'fill', args: { cell: inv + ',items', value: texList(acc[inv]) } }],
+          { role: 'baskets', cmd: 'fill', args: { cell: inv + ',items', value: texList(sortSet(acc[inv])) } }],
       });
     });
     trace.push({ label: `${Object.keys(acc).length} baskets, no repeated item in any of them.`, code: 'out', math: 'out',
@@ -883,8 +883,9 @@ export default function register(sdk) {
   // Worksheet: one user's score for every movie, filled for the first `upTo` movies; rank column at the end.
   function topKSheet({ ratings, user, upTo = 0, k = 3 }) {
     const T = topK({ ratings, user, k });
+    if (T.empty) return { rows: MOVIES.map(String), cols: ['dot product', 'score', 'rated', 'rank'], values: MOVIES.map(() => ['', '', '', '']), empty: true };
     const rankOf = {};
-    T.scores.slice().sort((a, b) => b.score - a.score).forEach((s, i) => { rankOf[s.movieId] = i + 1; });
+    T.scores.slice().sort((a, b) => b.score - a.score || a.movieId - b.movieId).forEach((s, i) => { rankOf[s.movieId] = i + 1; });
     const values = MOVIES.map((m, i) => {
       const reached = i < upTo;
       const r = alsDot({ user, item: m });
@@ -896,6 +897,7 @@ export default function register(sdk) {
   // roles: sheet (Matrix of topKSheet). One step per movie, then the sort.
   function topKWalk({ ratings, user, k = 3 }) {
     const T = topK({ ratings, user, k });
+    if (T.empty) return { trace: [{ label: `User ${user} has no factors: nothing to score.` }], top: [] };
     const trace = [{ label: `User ${user}: score every movie with a dot product.`, ops: [{ role: 'sheet', cmd: 'clear' }], patch: { topUpTo: 0 } }];
     MOVIES.forEach((m, i) => {
       const r = alsDot({ user, item: m });
@@ -910,6 +912,7 @@ export default function register(sdk) {
   // Math & Code trace for top-k. roles: sheet (Matrix of topKSheet with upTo 0), code, formula
   function topKTrace({ ratings, user, k = 3 }) {
     const T = topK({ ratings, user, k });
+    if (T.empty) return { trace: [{ label: `User ${user} has no factors: nothing to score.`, code: 'out', math: 'out' }], top: [] };
     const trace = [{ label: `User ${user}: an empty list of scores.`, code: 'init', math: 'init', vars: { user }, ops: [{ role: 'sheet', cmd: 'clear' }] }];
     MOVIES.forEach((m) => {
       const r = alsDot({ user, item: m });
@@ -1154,7 +1157,6 @@ export default function register(sdk) {
       const basket = sortSet(rng.sample(pool, rng.int(1, 2)));
       const T = fpTransform({ transactions, minSupport: ms, minConfidence: mconf, basket });
       if (T.size === 0) continue;
-      // at least one rule must fire whose consequent is already in the basket, or one rule must almost fire
       const answer = pool.map((it, i) => (T.prediction.includes(it) ? i : -1)).filter((i) => i >= 0);
       return { transactions, basket, basketText: mdSet(basket), rulesMd: R.md, prediction: T.prediction, predText: T.text,
         options: pool.slice(), answer, nRules: R.count, mconf };

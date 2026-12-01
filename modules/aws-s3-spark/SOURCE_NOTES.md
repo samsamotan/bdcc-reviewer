@@ -72,6 +72,13 @@
 - EMR: primary node runs NameNode and ResourceManager, core nodes DataNode + NodeManager, task nodes store no HDFS; HDFS is ephemeral (emr-master-core-task-nodes.html, emr-plan-file-systems.html). Since EMR 7.10.0 the `s3://` scheme is served by S3A; earlier releases used EMRFS for `s3://` (emr-plan-file-systems.html). Livy: jobs submitted through Sparkmagic → Livy run as user `livy` by default (emr-jupyterhub-user-impersonation.html); EMR Studio needs Spark, Livy and Jupyter Enterprise Gateway (emr-studio-cluster-requirements.html).
 - Session Manager: no inbound ports, IAM-controlled, can log sessions (session-manager.html). `usermod -a -G` appends; `-G` alone replaces the supplementary groups (man7 usermod(8)). Hadoop group cache `hadoop.security.groups.cache.secs` = 300 (core-default.xml). HDFS super-user = NameNode's user; `dfs.permissions.superusergroup` default `supergroup`; `create` needs WRITE on the last existing ancestor (HdfsPermissionsGuide r3.4.2).
 
+## Mock exam (exam.yaml)
+- Format follows the BDCC final (2026-12-04), which is mixed: scenario problems worked from one generated set-up, plus multiple choice and identification. 5 problems, 7 scored items, 57 points, 40 minutes.
+- One generator, `examQ`, serves every exam template. It calls `examData(rng)`, which draws, in a fixed order, a bucket and its keys, a policy with three requests, a laptop's credential sources, a Spark jar folder, a read scenario, a day of fetches with a session time zone, and an HDFS folder. It returns a `storyKey` hash of the draw. Each part redraws on its own, so 500 seeds all draw (mean 0.4 ms).
+- Answers come from the same fns the lessons use: listPrefix, parseS3Uri, evaluatePolicy, resolveChain, hourCounts, hdfsCanWrite.
+- The read-scenario outcomes "ClassNotFoundException" and "No FileSystem for scheme s3" are the real errors (read.s3a_nojar, read.s3_nojar). "403" and "works" follow from the provider chain; they were not run, because the runs had no AWS access.
+- No Assignment 3 data: the fetches are drawn per attempt, as in the lessons.
+
 ## Skill map
 - s3-storage: concepts 1–2; scene bucket-and-keys; sections s3-uri, list-prefix.
 - iam-identities: 4–6; scene who-gets-in; section policy-eval (shared: policies attached through a group).

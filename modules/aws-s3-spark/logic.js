@@ -919,12 +919,156 @@ export default function register(sdk) {
     }
   }
 
+  // ==============================================================================================
+  // MOCK EXAM (exam.yaml). One seed → one data set: every exam template uses examQ, which calls examData(rng) first.
+  // ==============================================================================================
+  function fnv(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return 'x' + h.toString(16);
+  }
+  const ERROR_OPTIONS = [
+    'It fails before any request: `ClassNotFoundException: Class org.apache.hadoop.fs.s3a.S3AFileSystem not found`',
+    'It fails before any request: `UnsupportedFileSystemException: No FileSystem for scheme "s3"`',
+    'The request reaches S3, which refuses it with 403 Access Denied',
+    'The read works',
+  ];
+  // Each part redraws on its own (same rng, fixed order), so one seed always gives the same story.
+  function retry(label, fn) {
+    for (let t = 0; t < 2000; t++) { const r = fn(); if (r) return r; }
+    throw new Error('examData: no draw for ' + label);
+  }
+  function examData(rng) {
+    const bucket = rng.pick(['team-crawl-data', 'lab-logs-2026', 'newsroom-archive']);
+    // --- keys and a listing (at least one folder that groups two keys)
+    const s3 = retry('keys', () => {
+      const tops = ['crawl', 'logs', 'results'];
+      const subs = ['2025', '2026', 'raw'];
+      const files = ['part-00000.json', 'part-00001.json', 'README.txt', 'summary.csv'];
+      const set = new Set();
+      while (set.size < 7) {
+        const depth = rng.int(1, 3);
+        const segs = [rng.pick(tops)];
+        if (depth >= 2) segs.push(rng.pick(subs));
+        if (depth >= 3) segs.push(rng.pick(subs));
+        segs.push(rng.pick(files));
+        set.add(segs.join('/'));
+      }
+      const keys = Array.from(set).sort();
+      const prefix = rng.pick(tops) + '/';
+      const lp = listPrefix({ keys, prefix });
+      if (lp.nFolders < 1 || lp.nObjects < 1 || lp.nFolders === lp.nObjects || lp.nUnder === lp.nFolders + lp.nObjects) return null;
+      return { keys, prefix, lp };
+    });
+    const deepKey = s3.keys.slice().sort((a, b) => b.split('/').length - a.split('/').length || (a < b ? -1 : 1))[0];
+    const uri = 's3a://' + bucket + '/' + deepKey;
+    const pu = parseS3Uri({ uri });
+    // --- policy and three requests with at least two different verdicts
+    const pol = retry('policy', () => {
+      const ps = policySet(rng, bucket);
+      const reqs = [];
+      const seen = new Set();
+      while (reqs.length < 3) { const q = randomRequest(rng, bucket); const k = q.action + q.resource; if (!seen.has(k)) { seen.add(k); reqs.push(q); } }
+      const verdicts = reqs.map((q) => evaluatePolicy({ statements: ps.statements, action: q.action, resource: q.resource }).verdictIdx);
+      return new Set(verdicts).size < 2 ? null : { ps, reqs, verdicts };
+    });
+    // --- credentials: a boto3 machine (never a missing named profile) and the lecture's S3A list
+    const cr = retry('chain', () => {
+      const ctx = randomCtx(rng);
+      if (ctx.awsProfile !== 'default' && !ctx.credProfiles.includes(ctx.awsProfile)) return null;
+      const rb = resolveChain({ chain: 'boto3', ctx });
+      const avail = CHAINS.boto3.map((p, i) => (hasCreds(p, ctx) ? i + 1 : 0)).filter(Boolean);
+      if (!rb.winner || rb.winner < 2 || avail.length < 2) return null;
+      const rl = resolveChain({ chain: 'lecture', ctx: { credProfiles: ctx.credProfiles, awsProfile: ctx.awsProfile, bucketPublic: false } });
+      return { ctx, rb, rl };
+    });
+    // --- jars and the matching package
+    const version = rng.pick(['3.3.4', '3.3.6', '3.4.0', '3.4.1', '3.4.2']);
+    const parquetV = rng.pick(['1.13.1', '1.14.4', '1.15.2']);
+    const jars = ['dropwizard-metrics-hadoop-metrics2-reporter-0.1.2.jar', 'hadoop-client-api-' + version + '.jar', 'hadoop-client-runtime-' + version + '.jar', 'parquet-hadoop-' + parquetV + '.jar'];
+    const otherHadoop = rng.pick(['3.3.4', '3.3.6', '3.4.0', '3.4.1', '3.4.2'].filter((v) => v !== version));
+    const coordVersions = rng.shuffle([version, parquetV, '0.1.2', otherHadoop]);
+    const jarIdx = coordVersions.indexOf(version);
+    // --- a read scenario
+    const scen = rng.int(0, 3);
+    // --- fetches on one day, a session time zone, one clear busiest hour
+    const offset = rng.pick([0, 8]);
+    const hr = retry('hours', () => {
+      const day = DAY0 + rng.int(0, 300) * 86400000;
+      const hs = Array.from({ length: 7 }, () => rng.pick([0, 1, 3, 7, 15, 16, 23]));
+      const rows = hs.map((h) => day + h * 3600000 + rng.int(0, 3599999)).sort((a, b) => a - b).map((ms, i) => ['https://example.ph/p' + (i + 1), ms]);
+      const hc = hourCounts({ rows, offsetHours: offset });
+      const top = hc.counts.slice().sort((a, b) => b.count - a.count);
+      if (top.length < 2 || top[0].count === top[1].count || top[0].count < 2) return null;
+      return { rows, hc, top, hu: hourCounts({ rows, offsetHours: 0 }) };
+    });
+    const k = rng.int(1, hr.rows.length);
+    // --- HDFS
+    const groups = rng.pick([['livy'], ['livy', 'hadoop'], ['livy', 'hdfsadmingroup'], ['livy', 'analysts']]);
+    const inode = { path: rng.pick(['/user/output', '/data/crawl', '/tmp/results']), owner: rng.pick(['hdfs', 'hadoop', 'livy']), group: rng.pick(['hadoop', 'analysts']), mode: rng.pick(['rwxr-xr-x', 'rwxrwxr-x', 'rwxr-x---', 'r-xrwxr-x']) };
+    const hw = hdfsCanWrite({ user: 'livy', groups, inode });
+    return { bucket, keys: s3.keys, prefix: s3.prefix, lp: s3.lp, uri, pu, ps: pol.ps, reqs: pol.reqs, verdicts: pol.verdicts,
+      ctx: cr.ctx, rb: cr.rb, rl: cr.rl, version, jars, coordVersions, jarIdx, scen, offset, rows: hr.rows, hc: hr.hc, hu: hr.hu, k, top: hr.top, groups, inode, hw };
+  }
+  const SCENARIOS = [
+    { md: 'reads `s3a://{b}/crawl/` in a session built **without** `spark.jars.packages`.', idx: 0 },
+    { md: 'reads `s3://{b}/crawl/` in a session built **with** the matching hadoop-aws package.', idx: 1 },
+    { md: 'reads `s3a://{b}/crawl/` (a **private** bucket) with the matching package and the lecture\'s provider list, on a machine with **no** `~/.aws/credentials` file.', idx: 2 },
+    { md: 'reads `s3a://{b}/crawl/` with the matching package and the lecture\'s provider list; `~/.aws/credentials` has a `[default]` profile whose user may read the bucket.', idx: 3 },
+  ];
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const tzName = d.offset === 8 ? 'Asia/Manila' : 'UTC';
+    const reqMd = '| # | Action | Resource |\n|---|---|---|\n' + d.reqs.map((q, i) => '| ' + (i + 1) + ' | `' + q.action + '` | `' + q.resource + '` |').join('\n');
+    const rowsMd = '| row | url | fetch_ms |\n|---|---|---|\n' + d.rows.map((r, i) => '| ' + (i + 1) + ' | ' + r[0] + ' | ' + r[1] + ' |').join('\n');
+    const e = epochHour({ ms: d.rows[d.k - 1][1], offsetHours: d.offset });
+    const scen = SCENARIOS[d.scen];
+    const vnames = ['allowed', 'explicit deny', 'implicit deny'];
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify([d.bucket, d.keys, d.prefix, d.ps.statements, d.reqs, d.ctx, d.version, d.coordVersions, d.scen, d.offset, d.rows, d.k, d.groups, d.inode])),
+        bucket: d.bucket, tzName, offset: d.offset,
+        // problem 1
+        uri: d.uri, uriFolders: d.pu.nFolders, uriKey: d.pu.key, uriFoldersMd: d.pu.folders.map((f) => '`' + f + '`').join(', '),
+        keysMd: mdList(d.keys), prefix: d.prefix, lsFolders: d.lp.nFolders, lsObjects: d.lp.nObjects, lsUnder: d.lp.nUnder,
+        lsFoldersMd: d.lp.folders.map((f) => '`' + f + '`').join(', '), lsObjectsMd: d.lp.objects.map((o) => '`' + o + '`').join(', '),
+        // problem 2
+        policyMd: policyJson({ statements: d.ps.statements }).md, reqMd,
+        v1: d.verdicts[0], v2: d.verdicts[1], v3: d.verdicts[2],
+        a1: d.verdicts[0] === 0 ? 0 : 1, a2: d.verdicts[1] === 0 ? 0 : 1, a3: d.verdicts[2] === 0 ? 0 : 1, verdictsMd: d.verdicts.map((v, i) => (i + 1) + ': ' + vnames[v]).join('; '),
+        nAllowed: d.verdicts.filter((v) => v === 0).length,
+        // problem 3
+        chainMd: CHAINS.boto3.map((p, i) => (i + 1) + '. ' + PROVIDERS[p].label).join('\n'), ctxMd: ctxMd(d.ctx), botoWinner: d.rb.winner, botoLabel: PROVIDERS[d.rb.provider].short,
+        lastAvail: CHAINS.boto3.map((p, i) => (hasCreds(p, d.ctx) ? i + 1 : 0)).filter(Boolean).pop(),
+        lectureWinner: d.rl.winner, lectureLabel: d.rl.providerLabel, wrongLecture: 3 - d.rl.winner,
+        jarsMd: mdList(d.jars), version: d.version, jarOptions: d.coordVersions.map((v) => '`org.apache.hadoop:hadoop-aws:' + v + '`'), jarIdx: d.jarIdx,
+        scenMd: scen.md.replace('{b}', d.bucket), errIdx: scen.idx, errOptions: ERROR_OPTIONS,
+        // problem 4
+        rowsMd, k: d.k, rowHour: d.hc.hours[d.k - 1], rowHourUtc: d.hu.hours[d.k - 1], rowSec: e.seconds, rowHours: e.hours,
+        busiest: d.top[0].hour, busiestCount: d.top[0].count, hoursList: d.hc.hours.join(', '),
+        wrongZoneBusiest: (d.top[0].hour + (d.offset === 8 ? 16 : 8)) % 24,
+        // problem 5
+        hdfsGroupsMd: d.groups.map((g) => '`' + g + '`').join(', '), hdfsPath: d.inode.path, hdfsOwner: d.inode.owner, hdfsGroup: d.inode.group, hdfsMode: d.inode.mode,
+        hdfsIdx: d.hw.answerIdx, hdfsAllowedIdx: d.hw.allowed ? 0 : 1,
+        hdfsViaIdx: ['superuser group', 'owner', 'group', 'other'].indexOf(d.hw.via),
+        hdfsWhy: d.hw.via === 'superuser group' ? 'livy is in `hdfsadmingroup`, so no bits are checked.' : 'The ' + d.hw.via + ' triple `' + d.hw.bits + '` applies, so livy ' + (d.hw.allowed ? 'can' : 'cannot') + ' write.',
+      },
+      misconceptions: [
+        { var: 'lsUnder', for: ['lsFolders', 'lsObjects'], feedback: 'You counted every key under the prefix. Keys with another `/` after the prefix collapse into one folder each.' },
+        { var: 'lastAvail', for: 'botoWinner', feedback: 'The search stops at the **first** provider with credentials, not the last.' },
+        { var: 'wrongLecture', for: 'lectureWinner', feedback: 'The profile provider answers only if the file has the section `AWS_PROFILE` names; otherwise anonymous (number 2) answers.' },
+        { var: 'rowHourUtc', for: 'rowHour', feedback: 'That is the UTC hour. The session time zone here is Asia/Manila, 8 hours ahead.' },
+        { var: 'wrongZoneBusiest', for: 'busiest', feedback: 'Check the time zone: the session reads hours in {=tzName}.' },
+      ],
+    };
+  }
+
   return {
     fns: {
       realCell, realCells, realMatch, parseS3Uri, listPrefix, evaluatePolicy, policyTable, policyJson, namedPolicy,
       profileLookup, filesText, resolveChain, chainCase, livyCase, hadoopAwsCoordinate, sparkToHadoop, epochHour, hourCounts, hourWalk, hourShow,
       hdfsCanWrite, usermod,
     },
-    generators: { listQ, policyQ, policyCountQ, policyHandQ, chainQ, hadoopConfQ, hourQ, hourCountQ, hdfsQ, caseQ },
+    generators: { listQ, policyQ, policyCountQ, policyHandQ, chainQ, hadoopConfQ, hourQ, hourCountQ, hdfsQ, caseQ, examQ },
   };
 }

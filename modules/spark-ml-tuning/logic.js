@@ -1128,6 +1128,119 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // MOCK EXAM (exam.yaml). One seed → one dataset: examQ draws everything with examData(rng) first.
+  // Every answer comes from the engine above (lloydRun, silPoint, tuneCount, pickBest), which matches
+  // the real Spark runs on the lesson data. The metric lists in problem 4 are hypothetical ("suppose").
+  // ==========================================================================================
+  function fnv(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(16);
+  }
+  function examData(rng) {
+    for (let tries = 0; tries < 2000; tries++) {
+      const bases = [[rng.int(0, 3), rng.int(0, 3)], [rng.int(7, 10), rng.int(1, 5)], [rng.int(1, 5), rng.int(7, 10)]];
+      const sizes = rng.shuffle([3, 3, 2]);
+      const raw = [];
+      sizes.forEach((n, g) => { for (let i = 0; i < n; i++) raw.push([bases[g][0] + rng.int(0, 2), bases[g][1] + rng.int(0, 2)]); });
+      const P = rng.shuffle(raw.map((p, i) => i)).map((i) => raw[i]);
+      if (new Set(P.map((p) => p.join(','))).size < P.length) continue;
+      const initIdx = rng.sample([0, 1, 2, 3, 4, 5, 6, 7], 3);
+      const init = initIdx.map((i) => P[i].slice());
+      const run = lloydRun(P, init, 20);
+      if (run.passes.length < 3 || run.passes.length > 5) continue;
+      let tie = false;
+      run.passes.forEach((ps) => ps.dists.forEach((ds) => { const m = Math.min.apply(null, ds); if (ds.filter((d) => d === m).length > 1) tie = true; }));
+      if (tie) continue;
+      const finalSizes = [0, 1, 2].map((j) => run.labels.filter((l) => l === j).length);
+      if (finalSizes.some((s) => s < 2)) continue;
+      const p1 = run.passes[0];
+      if (p1.members.some((m) => m.length === 0)) continue;
+      // pass-1 question point (not a starting center) and the center whose move is asked
+      const qCand = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => initIdx.indexOf(i) < 0);
+      const q = rng.pick(qCand);
+      const t = rng.int(0, 2);
+      if (p1.dists[q][t] < 4) continue;
+      const uCand = [0, 1, 2].filter((j) => p1.members[j].length >= 2);
+      if (!uCand.length) continue;
+      const u = rng.pick(uCand);
+      // silhouette point at convergence
+      const r = rng.int(0, 7);
+      const sv = silPoint(P, run.labels, r, d2);
+      if (sv.single || Math.abs(sv.s) < 0.05) continue;
+      if (Math.abs(silPoint(P, run.labels, r, dE).s - sv.s) < 0.02) continue;
+      // tuning plan
+      const kVals = rng.pick([[2, 3, 4], [2, 3, 4, 5], [2, 4, 6], [3, 4, 5, 6]]);
+      const mVals = rng.pick([[10, 20], [5, 20, 50]]);
+      const folds = rng.pick([3, 4, 5]);
+      const sil = kVals.map(() => Math.round((0.35 + rng.float() * 0.55) * 1000) / 1000);
+      if (new Set(sil).size < sil.length) continue;
+      const sSorted = sil.slice().sort((a, b) => b - a);
+      if (sSorted[0] - sSorted[1] < 0.02) continue;
+      const regVals = ['0.0', '0.1', '1.0'];
+      const rmse = regVals.map(() => Math.round((1.5 + rng.float() * 4) * 1000) / 1000);
+      if (new Set(rmse).size < 3) continue;
+      const rSorted = rmse.slice().sort((a, b) => a - b);
+      if (rSorted[1] - rSorted[0] < 0.05) continue;
+      if (pickBest({ metrics: rmse, largerBetter: false }).bestIndex === pickBest({ metrics: rmse, largerBetter: true }).bestIndex) continue;
+      return { P, initIdx, init, run, q, t, u, r, sv, kVals, mVals, folds, sil, regVals, rmse };
+    }
+    throw new Error('examData: no draw');
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const ids = d.P.map((p, i) => 'D' + (i + 1));
+    const p1 = d.run.passes[0];
+    const P = d.P;
+    const ptsMd = mdTable(['drop-off', 'east_km', 'north_km'], P.map((p, i) => [ids[i], p[0], p[1]]));
+    const finalMd = mdTable(['drop-off', 'east_km', 'north_km', 'cluster'], P.map((p, i) => [ids[i], p[0], p[1], d.run.labels[i]]));
+    const centersMd = (cs) => mdTable(['center', 'east', 'north'], cs.map((c, j) => ['c' + j, nf(c[0]), nf(c[1])]));
+    const qd = p1.dists[d.q];
+    const uMem = p1.members[d.u];
+    const newU = p1.after[d.u];
+    const cost = P.reduce((s, p, i) => s + d2(p, d.run.centers[d.run.labels[i]]), 0);
+    const sE = silPoint(P, d.run.labels, d.r, dE).s;
+    const g = d.kVals.length * d.mVals.length;
+    const cv = tuneCount({ method: 'cv', folds: d.folds, gridSize: g });
+    const tvs = tuneCount({ method: 'tvs', gridSize: g });
+    const pbK = pickBest({ metrics: d.sil, largerBetter: true, values: d.kVals });
+    const pbKwrong = pickBest({ metrics: d.sil, largerBetter: false, values: d.kVals });
+    const pbR = pickBest({ metrics: d.rmse, largerBetter: false, values: d.regVals });
+    const pbRwrong = pickBest({ metrics: d.rmse, largerBetter: true, values: d.regVals });
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify([d.P, d.initIdx, d.q, d.t, d.u, d.r, d.kVals, d.mVals, d.folds, d.sil, d.rmse])),
+        ptsMd, finalMd, initMd: centersMd(d.init), finalCentersMd: centersMd(d.run.centers),
+        initText: d.initIdx.map((i, j) => 'c' + j + ' = ' + ids[i]).join(', '),
+        q: ids[d.q], qx: P[d.q][0], qy: P[d.q][1], t: d.t, qd2: qd[d.t], qdText: qd.map((x, j) => 'c' + j + ': ' + nf(x)).join(', '),
+        qEu: r4(Math.sqrt(qd[d.t])), qCluster: p1.labels[d.q],
+        u: d.u, uMembers: uMem.map((i) => ids[i]).join(', '), uN: uMem.length, uSumX: uMem.reduce((s, i) => s + P[i][0], 0),
+        newUx: newU[0], newUy: newU[1], passes: d.run.passes.length, passesMinus: d.run.passes.length - 1,
+        cost, costEu: r4(P.reduce((s, p, i) => s + dE(p, d.run.centers[d.run.labels[i]]), 0)),
+        rPt: ids[d.r], sA: d.sv.a, sB: d.sv.b, sS: d.sv.s, sEuclid: r4(sE),
+        sOwnText: d.sv.ownIdx.map((j) => nf(d2(P[d.r], P[j]))).join(' + '), sOwnN: d.sv.ownIdx.length,
+        sOtherText: d.sv.others.map((o) => 'cluster ' + o.cluster + ': (' + o.idx.map((j) => nf(d2(P[d.r], P[j]))).join(' + ') + ') / ' + o.idx.length + ' = ' + nf(o.mean)).join('; '),
+        kText: '[' + d.kVals.join(', ') + ']', mText: '[' + d.mVals.join(', ') + ']', kn: d.kVals.length, mn: d.mVals.length, folds: d.folds,
+        g, gSum: d.kVals.length + d.mVals.length, cvFits: cv.fits, cvEvals: cv.evals, tvsFits: tvs.fits, cvNoRefit: cv.evals,
+        silText: '[' + d.sil.join(', ') + ']', bestK: pbK.bestValue, wrongK: pbKwrong.bestValue,
+        rmseText: '[' + d.rmse.join(', ') + ']', bestReg: Number(pbR.bestValue), wrongReg: Number(pbRwrong.bestValue), bestRegText: pbR.bestValue,
+      },
+      misconceptions: [
+        { var: 'qEu', for: 'qd2', feedback: 'You took the square root. k-means compares **squared** distances.' },
+        { var: 'passesMinus', for: 'passes', feedback: 'Count the last pass too: k-means only knows it is done after a pass in which no center moves.' },
+        { var: 'costEu', for: 'cost', feedback: 'You added plain distances. The training cost adds squared distances.' },
+        { var: 'sEuclid', for: 'sS', feedback: 'You used plain distances. ClusteringEvaluator squares them by default.' },
+        { var: 'gSum', for: 'g', feedback: 'Multiply the value counts: every k is tried with every maxIter.' },
+        { var: 'cvNoRefit', for: 'cvFits', feedback: 'Add the final refit of the best map on all rows.' },
+        { var: 'cvFits', for: 'cvEvals', feedback: 'The refit is not scored: evaluator calls are folds × grid.' },
+        { var: 'g', for: 'tvsFits', feedback: 'Add the refit: TrainValidationSplit also refits the best map on all rows.' },
+        { var: 'wrongK', for: 'bestK', feedback: 'The silhouette is larger-is-better: keep the largest average.' },
+        { var: 'wrongReg', for: 'bestReg', feedback: 'RMSE is an error: isLargerBetter is False, so keep the smallest.' },
+      ],
+    };
+  }
+
   // Real numbers for static questions (no draw: every seed gives the same vars).
   function realQ() {
     const reg = realTune({ key: 'reg.cv', values: ['0.0', '1.0', '10.0'], largerBetter: false, line: 0, param: 'regParam' });
@@ -1148,6 +1261,6 @@ export default function register(sdk) {
       pointsView, scatter, sparkRun, silhouette, silhouetteDetail, silSheet, silWalk, kSweep, kAt,
       gridEnumerate, tuneCount, fitOrder, cvSheet, cvWalk, pickBest, crossCheck,
     },
-    generators: { realQ, assignQ, updateQ, costQ, silQ, planQ, bestQ, fitErrorQ, caseQ, tvsQ },
+    generators: { examQ, realQ, assignQ, updateQ, costQ, silQ, planQ, bestQ, fitErrorQ, caseQ, tvsQ },
   };
 }

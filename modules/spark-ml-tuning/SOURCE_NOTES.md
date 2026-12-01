@@ -80,6 +80,12 @@
 ## Beyond the notebook
 - Lloyd's algorithm by hand, training cost, the k sweep, `initMode='random'`, seeds, cosine distance, `stdMetrics`, `subModels`, `parallelism`, `TrainValidationSplit`, regression evaluators and `isLargerBetter`, the fit-counting estimators, the wrong-parent and missing-`build()` traps. Each is a real run; sections that go past the notebook are marked `beyondSlides: true`.
 
+## Mock exam (exam.yaml)
+- The BDCC final mixes notebook-style problems with multiple choice and short answer. The browser cannot run PySpark, so the mock has no `coding` section: it asks the learner to predict what Spark returns, by hand.
+- One generator (`examQ`) draws per attempt: 8 drop-offs in three groups on an integer km grid, 3 starting centers on drop-offs, and a tuning plan. Draws are rejected when any pass has a tie, when the run takes fewer than 3 or more than 5 passes, when a final cluster has fewer than 2 members, when the asked pass-1 squared distance is below 4, or when the squared and plain silhouettes of the asked point are within 0.02.
+- Every answer comes from the engine (`lloydRun`, `silPoint`, `tuneCount`, `pickBest`), which reproduces the real Spark runs on the lesson data (examples crossCheck, fits-*). The `avgMetrics` lists in problem 4 are hypothetical, and the prompt says so ("given here, not run"). No Spark output is invented.
+- The seed-renumbering and wrong-parent MCQs restate real lesson runs (`km.seeds`, `cv.wrong_parent`).
+
 ## Skill map
 - kmeans-steps: concept 4; scene groups-by-hand; section lloyd-step.
 - kmeans-api: concepts 1–3, 5; scene kmeans-in-spark; section spark-kmeans.

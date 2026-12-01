@@ -210,12 +210,12 @@ case:
       decision:
         prompt: How many random forests does `gscv.fit` train in all?
         type: mcq
-        options: ['46', '45', '9', '15']
+        options: ['46', '45', '9', '31']
         answer: 0
         optionFeedback:
           '1': 'Add the refit of the winner on all training rows (refit=True by default).'
           '2': 'Each candidate is fitted once per fold.'
-          '3': 'Candidates multiply: 3 × 3, not 3 + 3.'
+          '3': 'Candidates multiply: 3 × 3 = 9, not 3 + 3 = 6 (which gives 6 × 5 + 1 = 31).'
         model: |
           $3 \times 3 = 9$ candidates, $\times 5$ folds = 45 search fits, plus 1 refit = 46. The real run confirms
           9 candidates, 5 splits and a refit.
@@ -271,7 +271,7 @@ atScale:
          .mapInPandas(lr_predict, "prediction DOUBLE")
          .write.mode('overwrite').parquet('predictions/'))
 tradeoffs:
-  title: Four ways to use a model with Spark
+  title: Five ways to use a model with Spark
   columns: ['Approach', 'What runs in parallel', 'Must each piece fit on one machine?', 'Use it when']
   rows:
     - ['Plain scikit-learn on the driver', 'Nothing', 'Yes, all the data', 'The data is small and the work is one fit']

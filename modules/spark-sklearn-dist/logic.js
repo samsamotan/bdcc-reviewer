@@ -708,13 +708,13 @@ export default function register(sdk) {
   // roles: table (Matrix of r2Sheet), code, formula. One step per trip, then the ratio.
   function r2Trace({ table, zone = '161' }) {
     const s = r2Sheet({ table, zone });
+    const g = zoneFitsAll(table).find((f) => f.zone === String(zone));
     const trace = [{ label: `Mean total of zone ${s.zone}: $\\bar y = ${t4(s.mean)}$.`, code: 'mean', math: 'mean', vars: { mean: rnd(s.mean, 4) }, ops: [{ role: 'table', cmd: 'clear' }] }];
     let res = 0;
     let tot = 0;
     s.rows.forEach((t, i) => {
-      const yv = Number(s.values[i][0]);
-      res += (Number(s.values[i][0]) - Number(s.values[i][1])) ** 2;
-      tot += (yv - s.mean) ** 2;
+      res += (g.y[i] - g.pred[i]) ** 2;
+      tot += (g.y[i] - g.mean) ** 2;
       trace.push({ label: `Trip ${t}: add its squared miss and squared spread. Sums so far ${t4(res)} and ${t4(tot)}.`, code: 'sums', math: 'sums',
         vars: { trip: Number(t), ssRes: rnd(res, 4), ssTot: rnd(tot, 4) }, ops: [{ role: 'table', cmd: 'highlight', args: { sel: 'row:' + t } }] });
     });
@@ -865,7 +865,8 @@ export default function register(sdk) {
       const pooled = ceilDiv(N, B);
       const floorSum = sumOf(sizes.map((n) => Math.floor(n / B)));
       const remainders = sizes.filter((n) => n % B !== 0).length;
-      if (remainders < 1 || pooled === plan.total || floorSum === plan.total || P === plan.total) continue;
+      if (remainders < 1 || floorSum === plan.total) continue;
+      if (new Set([P, plan.total, N, pooled]).size < 4) continue; // calls-mcq shows these four as options
       return { P, sizes, B, N, plan, pooled, floorSum };
     }
   }
@@ -920,7 +921,7 @@ export default function register(sdk) {
       const tableMd = [mdRow(['trip', 'PULocationID', 'trip_distance']), mdRow(['---:', '---:', '---:']),
         ...zones.map((z, i) => mdRow([String(i + 1), z, String(dists[i])]))].join('\n');
       return {
-        vars: { n, G, biggest, tableMd, zonesText: listText([...new Set(zones)].sort()) },
+        vars: { n, G, biggest, tableMd, zonesText: listText([...new Set(zones)].sort((a, b) => Number(a) - Number(b))) },
         misconceptions: [
           { var: 'n', for: ['G'], feedback: 'applyInPandas does not keep the input rows: `fit_models` returns **one** row per group.' },
           { var: 'biggest', for: ['G'], feedback: 'That is the size of the biggest group, the rows one fit sees. Count the groups instead.' },

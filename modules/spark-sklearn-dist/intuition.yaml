@@ -516,7 +516,7 @@ scenes:
     data: [trips36]
     state: { zoneUpTo: 0 }
     derive:
-      - { fn: tripsView, in: { table: '@trips36', cols: [PULocationID, passenger_count, trip_distance, payment_type, total_amount], n: 12 }, out: tv }
+      - { fn: tripsView, in: { table: '@trips36', cols: [PULocationID, passenger_count, trip_distance, payment_type, total_amount], n: 36 }, out: tv }
       - { fn: zoneSheet, in: { table: '@trips36', upTo: '@zoneUpTo' }, out: zs }
       - { fn: realCells, in: { keys: [train.def, train.apply] }, out: fm }
       - { fn: realCell, in: { key: train.show_full }, out: full }
@@ -527,7 +527,7 @@ scenes:
     stage:
       - id: trips
         widget: Matrix
-        props: { rows: '@tv.rows', cols: '@tv.cols', values: '@tv.values', rowHeader: trip, title: 'Trips 1 to 12: the zones take turns' }
+        props: { rows: '@tv.rows', cols: '@tv.cols', values: '@tv.values', rowHeader: trip, title: 'All 36 trips: the three zones take turns' }
       - id: fm-code
         widget: Text
         hidden: true

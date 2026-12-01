@@ -1266,6 +1266,109 @@ export default function register(sdk) {
     }
   }
 
+  // ==========================================================================================
+  // MOCK EXAM (exam.yaml). One seed -> one dataset: examQ calls examData(rng) before any other rng use.
+  // Every answer comes from the engines above (fpFreq, fpRules, ruleStats, fpTransform, rmseCalc, dot).
+  // ==========================================================================================
+  const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); };
+  const EX_POOL = ['bread', 'coffee', 'eggs', 'milk', 'sugar'];
+  const EX_USERS = [1, 2, 3];
+  const EX_MOVIES = [11, 12, 13, 14];
+  const d0Has = (rows, u, m) => rows.some((r) => r.userId === u && r.movieId === m);
+  function examData(rng) {
+    let fim = null;
+    for (let tries = 0; tries < 5000 && !fim; tries++) {
+      // ---- FPGrowth part
+      const transactions = drawBaskets(rng, EX_POOL, 8, 2, 4);
+      const ms = rng.pick([0.25, 0.3, 0.35, 0.4]);
+      const n = transactions.length;
+      if (Math.ceil(ms * n) !== exactCeil(ms, n)) continue;
+      const mconf = rng.pick([0.6, 0.7]);
+      const F = fpFreq({ transactions, minSupport: ms });
+      if (F.count < 6 || F.count > 14 || F.byLevel[1] < 2) continue;
+      const R = fpRules({ transactions, minSupport: ms, minConfidence: mconf });
+      if (R.count < 3 || R.count > 8 || R.count === R.nCandidates) continue;
+      if (R.candidates.some((r) => Math.abs(r.confidence - mconf) < 1e-9)) continue;
+      const singles = R.candidates.filter((r) => r.antecedent.length === 1);
+      if (!singles.length) continue;
+      const rule = rng.pick(singles);
+      const rs = ruleStats({ transactions, A: rule.antecedent, B: rule.consequent });
+      if (Math.abs(rs.lift - rs.confidence) < 0.03 || Math.abs(rs.freqAB / rs.freqB - rs.confidence) < 0.03) continue;
+      const pair = sortSet(rng.sample(EX_POOL, 2));
+      const pairFreq = freqOf(transactions, pair);
+      const basket = sortSet(rng.sample(EX_POOL, rng.int(1, 2)));
+      const T = fpTransform({ transactions, minSupport: ms, minConfidence: mconf, basket });
+      if (T.size === 0) continue;
+      fim = { transactions, n, ms, mconf, F, R, rule, rs, pair, pairFreq, basket, T };
+    }
+    if (!fim) throw new Error('examData: no basket draw');
+    for (let tries = 0; tries < 5000; tries++) {
+      // ---- ALS part: the fitted model's factors (rank 2), the test rows, one cold-start user (4)
+      const U = {};
+      const V = {};
+      EX_USERS.forEach((u) => { U[u] = [rng.int(-5, 20) / 10, rng.int(-5, 20) / 10]; });
+      EX_MOVIES.forEach((m) => { V[m] = [rng.int(-5, 20) / 10, rng.int(-5, 20) / 10]; });
+      const pred = (u, m) => (U[u] ? dot(U[u], V[m]) : null);
+      const pairs = rng.shuffle(EX_USERS.flatMap((u) => EX_MOVIES.map((m) => [u, m])));
+      const rated = {};
+      EX_USERS.forEach((u) => { rated[u] = sortSet(rng.sample(EX_MOVIES, 2)); });
+      const testPairs = pairs.filter(([u, m]) => !rated[u].includes(m)).slice(0, 3);
+      const rows = testPairs.map(([u, m]) => {
+        const p = Math.round(pred(u, m) * 100) / 100;
+        return { userId: u, movieId: m, rating: Math.min(5, Math.max(0.5, Math.round((p + rng.int(-6, 6) / 10) * 2) / 2)), prediction: p };
+      });
+      if (rows.some((r) => r.prediction < 0.5 || r.prediction > 5.5)) continue;
+      rows.push({ userId: 4, movieId: rng.pick(EX_MOVIES), rating: rng.int(2, 10) / 2, prediction: null });
+      const drop = rmseCalc({ rows, strategy: 'drop' });
+      if (drop.rmse < 0.1 || Math.abs(drop.mse - drop.rmse) < 0.03 || Math.abs(Math.sqrt(drop.sse / rows.length) - drop.rmse) < 0.03) continue;
+      const askU = rng.pick(EX_USERS);
+      const askM = rng.pick(EX_MOVIES);
+      if (d0Has(rows, askU, askM)) continue;
+      const askPred = pred(askU, askM);
+      const recU = rng.pick(EX_USERS);
+      const scores = EX_MOVIES.map((m) => ({ m, s: pred(recU, m) })).sort((a, b) => b.s - a.s || a.m - b.m);
+      if (scores[0].s - scores[1].s < 0.1 || scores[1].s - scores[2].s < 0.1) continue;
+      const top2 = scores.slice(0, 2).map((x) => x.m);
+      return {
+        ...fim,
+        U, V, rated, rows, drop, askU, askM, askPred, recU, scores, top2, ratedInTop2: top2.filter((m) => rated[recU].includes(m)).length,
+      };
+    }
+    throw new Error('examData: no draw');
+  }
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const fmtF = (f) => '(' + f.join(', ') + ')';
+    const factorsMd = ['| id | features |', '|---|---|']
+      .concat(EX_USERS.map((u) => `| user ${u} | ${fmtF(d.U[u])} |`))
+      .concat(EX_MOVIES.map((m) => `| movie ${m} | ${fmtF(d.V[m])} |`)).join('\n');
+    const ratedMd = EX_USERS.map((u) => `user ${u}: ${d.rated[u].join(', ')}`).join(' · ');
+    const testMd = ['| userId | movieId | rating |', '|---:|---:|---:|'].concat(d.rows.map((r) => `| ${r.userId} | ${r.movieId} | ${r.rating} |`)).join('\n');
+    const predMd = ['| userId | movieId | rating | prediction |', '|---:|---:|---:|---:|'].concat(d.rows.map((r) => `| ${r.userId} | ${r.movieId} | ${r.rating} | ${r.prediction === null ? 'NaN' : r.prediction.toFixed(2)} |`)).join('\n');
+    const ruleTxt = mdSet(d.rule.antecedent) + ' → ' + mdSet(d.rule.consequent);
+    return {
+      vars: {
+        storyKey: fnv(JSON.stringify(d.transactions) + JSON.stringify(d.U) + JSON.stringify(d.V) + JSON.stringify(d.rows)),
+        // FPGrowth
+        transactions: d.transactions, table: tableMd(d.transactions), n: d.n, ms: d.ms, mconf: d.mconf, pct: Math.round(d.ms * 100),
+        raw: d.ms * d.n, rawR: Math.round(d.ms * d.n * 100) / 100, mc: d.F.minCount, nFreq: d.F.count, nItems: d.F.nItems, nPairs: d.F.byLevel[1],
+        freqMd: d.F.md, pairText: mdSet(d.pair), pairFreq: d.pairFreq, pairFreqOk: d.pairFreq >= d.F.minCount ? 1 : 0,
+        nCand: d.R.nCandidates, nRules: d.R.count, rulesMd: d.R.md,
+        ruleText: ruleTxt, freqAB: d.rs.freqAB, freqA: d.rs.freqA, freqB: d.rs.freqB, conf: d.rs.confidence, lift: d.rs.lift, sup: d.rs.support,
+        confR: r2(d.rs.confidence), liftR: r2(d.rs.lift), supR: r2(d.rs.support), ruleKept: d.rule.kept ? 1 : 0,
+        wrongRev: d.rs.freqAB / d.rs.freqB, liftNoDiv: d.rs.confidence,
+        basketText: mdSet(d.basket), predText: d.T.text, predSize: d.T.size,
+        // ALS
+        factorsMd, ratedMd, testMd, predMd, askU: d.askU, askM: d.askM, askPred: d.askPred, askPredR: r2(d.askPred),
+        askU0: d.U[d.askU][0], askU1: d.U[d.askU][1], askV0: d.V[d.askM][0], askV1: d.V[d.askM][1],
+        nTest: d.rows.length, nKept: d.drop.n, sse: d.drop.sse, sseR: Math.round(d.drop.sse * 10000) / 10000, rmse: d.drop.rmse, mse: d.drop.mse,
+        rmseAll: Math.sqrt(d.drop.sse / d.rows.length),
+        recU: d.recU, recTop: d.top2[0], recTopScore: d.scores[0].s, recTopScoreR: r2(d.scores[0].s), recSecond: d.top2[1],
+        ratedInTop2: d.ratedInTop2, scoresTxt: d.scores.map((x) => `${x.m}: ${f2(x.s)}`).join(', '),
+      },
+    };
+  }
+
   return {
     fns: {
       realCell, realCells, linesSheet, collectSheet, collectWalk, collectTrace, aggChoice,
@@ -1276,6 +1379,6 @@ export default function register(sdk) {
       topK, topKSheet, topKWalk, topKTrace, implicitConf, implicitGrid,
       checkFim, checkAls,
     },
-    generators: { minCountQ, freqQ, ruleQ, rulePharmacyQ, transformQ, transformHardwareQ, dotQ, rmseQ, topkQ, implicitQ },
+    generators: { minCountQ, freqQ, ruleQ, rulePharmacyQ, transformQ, transformHardwareQ, dotQ, rmseQ, topkQ, implicitQ, examQ },
   };
 }

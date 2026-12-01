@@ -585,8 +585,183 @@ export default function register(sdk) {
       wrongNoPrimary: cap.workers * hours * c.perNodeHour } };
   }
 
+  // ================================================================== MOCK EXAM (exam.yaml)
+  // One seed → one scenario: every exam generator calls examData(rng) FIRST, then may use rng further.
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16);
+  }
+  const EXAM_REQUESTS = [
+    ['s3:GetObject', 'results/part-00000.csv'],
+    ['s3:ListBucket', ''],
+    ['s3:PutObject', 'results/notes.txt'],
+    ['s3:DeleteObject', 'results/part-00000.csv'],
+  ];
+  const REQ_TEXT = ['download `results/part-00000.csv`', 'list the bucket', 'upload `results/notes.txt`', 'delete `results/part-00000.csv`'];
+  // reason index: 0 a Deny matches · 1 both sides allow · 2 only one side allows · 3 neither side allows
+  function reasonIdx(r) {
+    if (r.explicitDeny) return 0;
+    if (r.allowed) return 1;
+    return r.identityAllow || r.resourceAllow ? 2 : 3;
+  }
+
+  const ID_POOL = [['s3:Get*', 's3:List*'], ['s3:GetObject'], ['s3:*'], ['s3:GetObject', 's3:PutObject'], ['s3:List*'], ['s3:*Object'], ['s3:Put*', 's3:List*']];
+  const GRANT_POOL = [['s3:GetObject'], ['s3:GetObject', 's3:ListBucket'], ['s3:GetObject', 's3:PutObject'], ['s3:*Object'],
+    ['s3:ListBucket'], ['s3:*Object', 's3:ListBucket'], ['s3:PutObject'], ['s3:PutObject', 's3:ListBucket']];
+  // The partner's identity policy, the bucket policy, and the decisions on the four requests.
+  function buildShare(bucket, partnerArn, idActions, grant, guard) {
+    const polIdentity = [{ name: 'partner-identity', kind: 'identity', statements: [{ Sid: 'PartnerS3', Effect: 'Allow', Action: idActions, Resource: '*' }] }];
+    const st = [{ Sid: 'PartnerReads', Effect: 'Allow', Principal: { AWS: partnerArn }, Action: grant,
+      Resource: grant.includes('s3:ListBucket') ? ['arn:aws:s3:::' + bucket, 'arn:aws:s3:::' + bucket + '/*'] : 'arn:aws:s3:::' + bucket + '/*' }];
+    if (guard) st.push({ Sid: 'NobodyDeletes', Effect: 'Deny', Principal: '*', Action: 's3:DeleteObject', Resource: 'arn:aws:s3:::' + bucket + '/*' });
+    const polBucket = [{ name: 'bucket-policy', kind: 'resource', statements: st }];
+    const evals = EXAM_REQUESTS.map(([action, key]) => evaluatePolicy({ policies: [...polIdentity, ...polBucket],
+      request: { principal: { AWS: partnerArn }, principalAccount: OTHER, resourceAccount: ACCT, action,
+        resource: 'arn:aws:s3:::' + bucket + (key ? '/' + key : '') } }));
+    return { polIdentity, polBucket, evals };
+  }
+  // Constant lookup, computed once: pattern "odd request index:only-allowed?" → policy pairs giving exactly one
+  // allowed or exactly one denied request (so the pick-one item has a unique answer). Names don't change outcomes.
+  const SHARE_TABLE = (() => {
+    const t = {};
+    for (let i = 0; i < ID_POOL.length; i++) for (let g = 0; g < GRANT_POOL.length; g++) for (const guard of [false, true]) {
+      const { evals } = buildShare('b', 'arn:aws:iam::' + OTHER + ':user/p', ID_POOL[i], GRANT_POOL[g], guard);
+      const n = evals.filter((r) => r.allowed).length;
+      if (n !== 1 && n !== 3) continue;
+      const key = evals.findIndex((r) => r.allowed === (n === 1)) + ':' + (n === 1);
+      (t[key] = t[key] || []).push([i, g, guard]);
+    }
+    return t;
+  })();
+
+  function examData(rng) {
+    const instanceType = rng.pick(['m5.xlarge', 'm5.2xlarge']);
+    let cap;
+    let execCores;
+    let execMemGiB;
+    let coreCount;
+    let taskCount;
+    for (;;) {
+      execCores = rng.pick([1, 2, 3, 4]);
+      execMemGiB = rng.pick([2, 3, 4, 5, 6]);
+      coreCount = rng.int(3, 6);
+      taskCount = rng.int(0, 2);
+      cap = capacity({ instanceType, coreCount, taskCount, execCores, execMemGiB });
+      if (cap.perNode >= 1 && cap.byMem !== cap.byCores && execCores <= cap.vcpu) break;
+    }
+    const hours = rng.pick([2, 3, 4, 5, 6]);
+    const idleTimeoutMin = rng.pick([30, 60, 120]);
+    const forgotHours = rng.pick([8, 10, 12, 14]);
+    const cost = clusterCost({ instanceType, nodes: cap.nodes, hours });
+    const idle = idleSaving({ instanceType, nodes: cap.nodes, workHours: hours, idleTimeoutMin, forgotHours });
+
+    // the cross-account share
+    const bucket = rng.pick(['demo-nightly-results', 'demo-ride-metrics', 'demo-sales-output']);
+    const partner = rng.pick(['auditor', 'analyst', 'reviewer']);
+    const partnerArn = 'arn:aws:iam::' + OTHER + ':user/' + partner;
+    // pick an outcome pattern (which request is the odd one out), then a policy pair that produces it
+    const patterns = Object.keys(SHARE_TABLE).sort();
+    const [ia, ig, guard] = rng.pick(SHARE_TABLE[rng.pick(patterns)]);
+    const { polIdentity, polBucket, evals } = buildShare(bucket, partnerArn, ID_POOL[ia], GRANT_POOL[ig], guard);
+    let target;
+    // the request the two-tier part asks about: draw the kind of verdict first, then a request (not the odd one) with it
+    {
+      const want = rng.int(0, 2);
+      const others = [0, 1, 2, 3].filter((i) => !(evals[i].allowed === (evals.filter((r) => r.allowed).length === 1)));
+      const withWant = others.filter((i) => evals[i].decisionIndex === want);
+      target = withWant.length ? rng.pick(withWant) : rng.pick(others);
+    }
+    const policyJson = (p) => JSON.stringify({ Version: '2012-10-17', Statement: p[0].statements }, null, 2);
+
+    // the trust check: EMR for this account, EMR for another account, or the wrong service
+    const trustCase = rng.int(0, 2);
+    const trustService = trustCase === 2 ? 'ec2.amazonaws.com' : 'elasticmapreduce.amazonaws.com';
+    const trustAccount = trustCase === 1 ? OTHER : ACCT;
+    const trustPolicy = [{ name: 'studio-role-trust', kind: 'resource', statements: [{ Sid: 'TrustEMR', Effect: 'Allow',
+      Principal: { Service: 'elasticmapreduce.amazonaws.com' }, Action: 'sts:AssumeRole',
+      Condition: { StringEquals: { 'aws:SourceAccount': ACCT }, ArnLike: { 'aws:SourceArn': 'arn:aws:elasticmapreduce:us-east-1:' + ACCT + ':*' } } }] }];
+    const trust = checkRequest({ policies: trustPolicy, action: 'sts:AssumeRole', resource: 'arn:aws:iam::' + ACCT + ':role/studio-service-role',
+      service: trustService, sourceAccount: trustAccount });
+
+    // the nightly steps
+    const nSteps = rng.int(3, 6);
+    const failAt = rng.int(1, nSteps - 1);
+    const actionOnFailure = rng.pick(AOF);
+    const steps = stepRun({ nSteps, failAt, actionOnFailure });
+
+    const key = { instanceType, execCores, execMemGiB, coreCount, taskCount, hours, idleTimeoutMin, forgotHours, bucket, partner,
+      pi: polIdentity[0].statements, pb: polBucket[0].statements, target, trustCase, nSteps, failAt, actionOnFailure };
+    return { instanceType, execCores, execMemGiB, coreCount, taskCount, cap, hours, idleTimeoutMin, forgotHours, cost, idle,
+      bucket, partner, partnerArn, identityJson: policyJson(polIdentity), bucketJson: policyJson(polBucket), evals, target,
+      trustService, trustAccount, trust, trustCase, nSteps, failAt, actionOnFailure, steps, storyKey: fnv(JSON.stringify(key)) };
+  }
+
+  // The story and every case/identification item: one generator, all answers from the fns above.
+  function examQ({ rng }) {
+    const d = examData(rng);
+    const c = d.cap;
+    const t = d.evals[d.target];
+    const allowedList = d.evals.map((r, i) => (r.allowed ? REQ_TEXT[i] : null)).filter(Boolean).join('; ');
+    return {
+      vars: {
+        storyKey: d.storyKey,
+        instanceType: d.instanceType, coreCount: d.coreCount, taskCount: d.taskCount, nodes: c.nodes, workers: c.workers,
+        vcpu: c.vcpu, yarnMiB: c.yarnMiB, execCores: d.execCores, execMemGiB: d.execMemGiB, execMiB: c.execMiB,
+        overheadMiB: c.overheadMiB, containerMiB: c.containerMiB, byMem: c.byMem, byCores: c.byCores, perNode: c.perNode,
+        limitedBy: c.limitedBy, slots: c.slots,
+        wrongNoOverheadContainer: c.execMiB, wrongLarger: Math.max(c.byMem, c.byCores), wrongWithPrimary: c.perNode * (c.workers + 1),
+        hours: d.hours, ec2Rate: d.cost.ec2Rate, emrRate: d.cost.emrRate, perNodeHour: d.cost.perNodeHour, nodeHours: d.cost.nodeHours,
+        total: d.cost.total, wrongNoEmr: d.cost.ec2Cost, wrongNoPrimaryCost: c.workers * d.hours * d.cost.perNodeHour,
+        idleTimeoutMin: d.idleTimeoutMin, timeoutSeconds: d.idleTimeoutMin * 60, forgotHours: d.forgotHours,
+        withAuto: d.idle.withAuto, withoutAuto: d.idle.withoutAuto, saving: d.idle.saving,
+        wrongSavingNoTimeout: c.nodes * d.forgotHours * d.cost.perNodeHour, wrongSavingOneNode: d.idle.saving / c.nodes,
+        bucket: d.bucket, partner: d.partner, partnerArn: d.partnerArn, identityJson: d.identityJson, bucketJson: d.bucketJson,
+        nAllowed: d.evals.filter((r) => r.allowed).length, allowedList: allowedList || 'none',
+        wrongBucketOnly: d.evals.filter((r) => r.resourceAllow && !r.explicitDeny).length,
+        tgtText: REQ_TEXT[d.target], tgtDecIdx: t.decisionIndex, tgtDecText: t.decisionText, tgtReasonIdx: reasonIdx(t), tgtReason: t.reason,
+        trustService: d.trustService, trustAccount: d.trustAccount, trustIdx: d.trust.allowed ? 0 : 1,
+        trustReasonIdx: d.trustCase, trustText: d.trust.decisionText,
+        nSteps: d.nSteps, failAt: d.failAt, actionOnFailure: d.actionOnFailure, completed: d.steps.completed, cancelled: d.steps.cancelled,
+        clusterState: d.steps.clusterState, clusterIdx: d.steps.terminated ? 1 : 0, afterFail: d.nSteps - d.failAt,
+        wrongCountFailed: d.steps.completed + 1,
+        wrongAllAfter: d.actionOnFailure === 'CONTINUE' ? d.failAt - 1 : d.nSteps - 1,
+      },
+    };
+  }
+
+  // Which request is allowed? Options are the four requests; exactly one allowed one is the answer.
+  function examPolicyPickQ({ rng }) {
+    const d = examData(rng);
+    const nAllowed = d.evals.filter((r) => r.allowed).length;
+    const ask = nAllowed === 1 ? 'allowed' : 'denied'; // examData guarantees exactly one of the kind asked
+    const ans = d.evals.findIndex((r) => (ask === 'allowed' ? r.allowed : !r.allowed));
+    return {
+      vars: { storyKey: d.storyKey, bucket: d.bucket, partner: d.partner, identityJson: d.identityJson, bucketJson: d.bucketJson,
+        askWord: ask === 'allowed' ? '**allowed**' : '**denied**', oddOne: ask === 'allowed' ? 'the only allowed one' : 'the only denied one',
+        answerText: REQ_TEXT[ans], why: d.evals[ans].reason },
+      options: REQ_TEXT.map((x) => x.charAt(0).toUpperCase() + x.slice(1)),
+      answer: ans,
+    };
+  }
+
+  // Who acts? One step of the team's day; options are the four identities.
+  const ROLE_SCENES = [
+    ['A teammate presses **Create cluster** in the console', 0],
+    ['EMR starts the core nodes as EC2 instances', 1],
+    ['EMR shuts every node down when the cluster is terminated', 1],
+    ['The nightly Spark job on a core node reads its input from S3', 2],
+    ['The nightly job writes its results to the team bucket', 2],
+    ['EMR Studio saves a Workspace notebook to the Studio bucket', 3],
+  ];
+  function examRoleQ({ rng }) {
+    const d = examData(rng);
+    const [scene, ans] = rng.pick(ROLE_SCENES);
+    return { vars: { storyKey: d.storyKey, scene, roleName: ['your IAM user\'s policy', 'the EMR service role', 'the EC2 instance profile', 'the Studio service role'][ans] }, answer: ans };
+  }
+
   return {
     fns: { evaluatePolicy, checkRequest, studioAccess, parseArn, capacity, capacitySheetLabeled, instanceTable, instanceSpec, clusterCost, idleSaving, stepRun, stepArgs, consoleForm, subnetCheck },
-    generators: { capacityQ, costQ, billedQ, stepQ, policyQ, arnQ, capErrQ, caseQ },
+    generators: { capacityQ, costQ, billedQ, stepQ, policyQ, arnQ, capErrQ, caseQ, examQ, examPolicyPickQ, examRoleQ },
   };
 }

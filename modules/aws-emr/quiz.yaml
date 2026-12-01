@@ -839,3 +839,300 @@ templates:
         explanation: Spark on the nodes uses the [[instance-profile]].
     hints: [Executors per node first; only workers count; every node is billed.]
     explanation: '{=slots} executors; {=total|2} dollars; fix the instance profile.'
+
+  # ================================================================== mock exam (exam.yaml); every item draws examData first
+  - id: exam-daemons
+    type: match
+    skills: [emr-architecture]
+    difficulty: 2
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: intuition, id: emr-big-picture }
+    prompt: |
+      The team's cluster has 1 primary, {=coreCount} core and {=taskCount} task `{=instanceType}` nodes. Match each
+      program to the node type it runs on.
+    pairs:
+      - ['YARN ResourceManager', 'Primary node']
+      - ['HDFS NameNode', 'Primary node']
+      - ['YARN NodeManager next to an HDFS DataNode', 'Core node']
+      - ['YARN NodeManager with no DataNode', 'Task node']
+    hints: [The managers live on one machine; only one kind of worker stores HDFS blocks.]
+    explanation: |
+      The [[primary-node]] runs the managers (ResourceManager, NameNode). [[core-node|Core nodes]] work and store HDFS
+      blocks; [[task-node|task nodes]] only work.
+
+  - id: exam-capacity
+    type: case
+    skills: [yarn-capacity, emr-architecture]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: executor-sizing }
+    prompt: |
+      **The nightly job's executors.** The cluster: 1 primary, {=coreCount} core and {=taskCount} task `{=instanceType}`
+      nodes. Each worker has {=vcpu} vCPU, and YARN may hand out {=yarnMiB} MiB on it. The job asks for executors of
+      **{=execCores} core(s) and {=execMemGiB} GiB**. Overhead is max(384 MiB, 10% of the executor memory); 1 GiB = 1024 MiB.
+    parts:
+      - type: numeric
+        prompt: How many MiB does YARN reserve for one executor's container? (One decimal place.)
+        answer: { var: containerMiB, tol: 0.06 }
+        misconceptions:
+          - { var: wrongNoOverheadContainer, feedback: 'Add the overhead: memory + max(384, 10%).' }
+        explanation: '{=execMiB} + {=overheadMiB|1} = {=containerMiB|1} MiB.'
+      - type: numeric
+        prompt: How many executors fit on one worker node?
+        answer: { var: perNode, tol: 0 }
+        misconceptions:
+          - { var: wrongLarger, feedback: 'Take the smaller of the memory fit and the vCPU fit.' }
+        explanation: 'By memory $\lfloor {=yarnMiB} / {=containerMiB|1} \rfloor = {=byMem}$, by vCPU $\lfloor {=vcpu} / {=execCores} \rfloor = {=byCores}$: {=perNode}.'
+      - type: numeric
+        prompt: How many executors can the whole cluster run at once?
+        answer: { var: slots, tol: 0 }
+        misconceptions:
+          - { var: wrongWithPrimary, feedback: 'The primary node runs no executors.' }
+        explanation: '${=perNode} \times {=workers}$ core and task nodes $= {=slots}$.'
+    hints: ['Per node first: container, then the two fits, then the smaller.', 'Only core and task nodes run executors.']
+    explanation: 'Container {=containerMiB|1} MiB; {=perNode} per node ({=limitedBy} runs out first); {=slots} on the cluster.'
+
+  - id: exam-cost
+    type: case
+    skills: [emr-cost]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: cluster-cost }
+    prompt: |
+      **The bill.** The cluster has {=nodes} `{=instanceType}` nodes (1 primary, {=coreCount} core, {=taskCount} task),
+      at \${=ec2Rate} per node-hour for EC2 plus \${=emrRate} for EMR (example rates). The nightly run takes {=hours}
+      hours.
+    parts:
+      - type: numeric
+        prompt: Price of one node for one hour, in dollars (three decimal places)?
+        answer: { var: perNodeHour, tol: 0.0006 }
+        explanation: '{=ec2Rate} + {=emrRate} = {=perNodeHour|3}.'
+      - type: numeric
+        prompt: What does one nightly run cost, in dollars? (Two decimal places.)
+        answer: { var: total, tol: 0.006 }
+        misconceptions:
+          - { var: wrongNoEmr, feedback: 'You priced EC2 only. Add the EMR fee.' }
+          - { var: wrongNoPrimaryCost, feedback: 'The primary node is billed too.' }
+        explanation: '${=nodes} \times {=hours} \times {=perNodeHour|3} = {=total|2}$ dollars.'
+      - type: numeric
+        prompt: |
+          One night nobody ends the cluster, and it sits idle {=forgotHours} hours after the run. How many dollars would
+          an idle timeout of {=idleTimeoutMin} minutes (`IdleTimeout={=timeoutSeconds}`) have saved? (Two decimal places.)
+        answer: { var: saving, tol: 0.006 }
+        misconceptions:
+          - { var: wrongSavingNoTimeout, feedback: 'The cluster still bills during the idle timeout itself.' }
+          - { var: wrongSavingOneNode, feedback: 'Every node stops when the cluster ends; multiply by all of them.' }
+        explanation: 'Forgotten: {=withoutAuto|2}; with the timeout: {=withAuto|2}; saved {=saving|2} dollars.'
+    hints: ['Every node is billed, busy or idle.', 'The timeout itself is billed idle time.']
+    explanation: 'Run: {=total|2} dollars. The idle timeout saves {=saving|2} dollars on a forgotten night.'
+
+  - id: exam-share
+    type: case
+    skills: [policy-eval]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: evaluate-policy }
+    prompt: |
+      **Sharing the results.** The bucket `{=bucket}` is in the team's account 111122223333. The IAM user
+      `{=partnerArn}` in partner account 444455556666 tries four requests: download `results/part-00000.csv`, list
+      the bucket, upload `results/notes.txt`, and delete `results/part-00000.csv`.
+
+      The partner's own identity policy:
+
+      ```javascript
+      {=identityJson}
+      ```
+
+      The bucket policy on `{=bucket}`:
+
+      ```javascript
+      {=bucketJson}
+      ```
+    parts:
+      - type: numeric
+        prompt: How many of the four requests are allowed?
+        answer: { var: nAllowed, tol: 0 }
+        explanation: 'Allowed: {=allowedList}.'
+      - type: two-tier
+        prompt: 'The partner tries to {=tgtText}. What happens?'
+        options: ['Allowed', 'Denied by an explicit Deny', 'Denied: not allowed (implicit deny)']
+        answer: '@tgtDecIdx'
+        reasons:
+          - A Deny statement matches it
+          - Both the partner's own policy and the bucket policy allow it
+          - Only one of the two sides allows it
+          - Neither side allows it
+        reasonAnswer: '@tgtReasonIdx'
+        reasonFeedback:
+          0: A Deny counts only if its action and resource match this exact request. Check its Action list again.
+          1: Check each side on its own for this action and this resource; an Allow must match both.
+          2: Recheck which side allows it. Cross-account needs an Allow on both sides, and a matching Deny beats both.
+          3: Look again at both Action lists; a wildcard such as `s3:*Object` or `s3:Get*` may cover this request.
+        shuffle: false
+        explanation: '**{=tgtDecText}.** {=tgtReason}'
+    hints:
+      - Cross-account needs an Allow on **both** sides, and any matching Deny wins.
+      - '`s3:ListBucket` acts on the bucket ARN; the others act on an object ARN (`bucket/key`).'
+    explanation: 'Allowed requests: {=allowedList}.'
+
+  - id: exam-share-pick
+    type: mcq
+    skills: [policy-eval]
+    difficulty: 3
+    tags: [application]
+    generator: examPolicyPickQ
+    lessonRef: { tab: math-code, id: evaluate-policy }
+    prompt: |
+      Same share as before: bucket `{=bucket}` in account 111122223333, user `{=partner}` in account 444455556666.
+
+      Partner's identity policy:
+
+      ```javascript
+      {=identityJson}
+      ```
+
+      Bucket policy:
+
+      ```javascript
+      {=bucketJson}
+      ```
+
+      Exactly one of the partner's four requests is {=askWord}. Which one?
+    shuffle: false
+    hints: ['Check each request against both policies; a Deny anywhere wins.']
+    explanation: 'It is: {=answerText}, {=oddOne}. {=why}'
+
+  - id: exam-role
+    type: mcq
+    skills: [iam-roles]
+    difficulty: 2
+    tags: [application]
+    generator: examRoleQ
+    lessonRef: { tab: intuition, id: who-acts }
+    prompt: '{=scene}. Whose permissions does AWS check for this request?'
+    options:
+      - Your IAM user's policy
+      - The EMR service role
+      - The EC2 instance profile
+      - The Studio service role
+    shuffle: false
+    optionFeedback:
+      0: A user's policy covers what a person does in the console or in Studio.
+      1: The EMR service role is what EMR itself uses to manage the cluster's machines.
+      2: The instance profile is what programs running on the nodes, such as Spark, use.
+      3: The Studio service role is what EMR Studio uses when it works for a Workspace.
+    hints: ['Ask who is actually making the request: a person, EMR, Spark on a node, or Studio.']
+    explanation: 'It is {=roleName}: identify who acts, then the identity that actor uses.'
+
+  - id: exam-trust
+    type: case
+    skills: [trust-policy, iam-roles]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: trust-check }
+    prompt: |
+      **The Studio role.** Its trust policy (example ids):
+
+      ```javascript
+      { "Effect": "Allow",
+        "Principal": { "Service": "elasticmapreduce.amazonaws.com" },
+        "Action": "sts:AssumeRole",
+        "Condition": {
+          "StringEquals": { "aws:SourceAccount": "111122223333" },
+          "ArnLike": { "aws:SourceArn": "arn:aws:elasticmapreduce:us-east-1:111122223333:*" } } }
+      ```
+
+      The service `{=trustService}` asks to take on this role while working for account **{=trustAccount}**.
+    parts:
+      - type: two-tier
+        prompt: What does AWS answer?
+        options: ['Allowed', 'Denied (implicit deny)']
+        answer: '@trustIdx'
+        reasons:
+          - The principal is the EMR service and both conditions name this account
+          - The conditions name a different account than the one the request serves
+          - The caller is not the EMR service principal
+        reasonAnswer: '@trustReasonIdx'
+        reasonFeedback:
+          0: Check each condition against the account this request serves, and the caller against the Principal.
+          1: Compare the account in the request with the one in `aws:SourceAccount`.
+          2: Compare the calling service with the Principal, `elasticmapreduce.amazonaws.com`.
+        shuffle: false
+        explanation: '**{=trustText}.**'
+      - type: mcq
+        prompt: The team wants this role to read one more S3 bucket. Which policy do they change?
+        options: [The role's permissions policy, The role's trust policy, The EC2 key pair, The cluster's release label]
+        answer: 0
+        optionFeedback:
+          1: The trust policy only says who may take the role on.
+          2: A key pair is for logging in, not for permissions.
+          3: The release picks software versions, not permissions.
+        explanation: What a role may **do** lives in its [[permissions-policy]].
+    hints: ['Every part of the statement must match: principal, action, and each condition.']
+    explanation: 'Trust policy: who may become the role. Permissions policy: what it may do.'
+
+  - id: exam-identify
+    type: code-fill
+    skills: [trust-policy, emr-architecture, emr-studio, cli-steps]
+    difficulty: 2
+    tags: [term]
+    generator: examQ
+    lang: text
+    lessonRef: { tab: intuition, id: studio-chain }
+    prompt: Identification. Type the term for each description.
+    code: |
+      1. The policy on a role that names who may take the role on: __BLANK_1__
+      2. The node type that runs executors but stores no HDFS blocks: __BLANK_2__
+      3. The deploy mode that runs the Spark driver on the primary node for an EMR step: __BLANK_3__
+      4. With Spark and Livy, the server a cluster needs before a Studio Workspace can attach: __BLANK_4__
+    blanks:
+      '1': { accept: ['trust policy', 'role trust policy'], hint: 't…' }
+      '2': { accept: ['task node', 'task nodes', 'task'], hint: 't…' }
+      '3': { accept: ['client', 'client mode'], hint: 'c…' }
+      '4': { accept: ['Jupyter Enterprise Gateway', 'JupyterEnterpriseGateway', 'JEG'], hint: 'J…' }
+    hints: ['Each answer is a term from the lessons.']
+    explanation: 'Trust policy · task node · client mode · Jupyter Enterprise Gateway.'
+
+  - id: exam-steps
+    type: case
+    skills: [cli-steps]
+    difficulty: 3
+    tags: [application]
+    generator: examQ
+    lessonRef: { tab: math-code, id: step-failure }
+    prompt: |
+      **The nightly steps.** The job is submitted as {=nSteps} EMR steps, all with
+      `ActionOnFailure={=actionOnFailure}`. Step {=failAt} fails; every other step would succeed if it ran.
+    parts:
+      - type: numeric
+        prompt: How many steps end COMPLETED?
+        answer: { var: completed, tol: 0 }
+        misconceptions:
+          - { var: wrongCountFailed, feedback: 'A FAILED step is not COMPLETED.' }
+          - { var: wrongAllAfter, feedback: 'Only CONTINUE runs the steps after a failure.' }
+        explanation: '{=completed} complete.'
+      - type: numeric
+        prompt: How many steps end CANCELLED?
+        answer: { var: cancelled, tol: 0 }
+        explanation: '{=cancelled} cancelled.'
+      - type: two-tier
+        prompt: In which state does the cluster end?
+        options: ['WAITING (still running and billing)', 'TERMINATED_WITH_ERRORS']
+        answer: '@clusterIdx'
+        reasons:
+          - Only TERMINATE_CLUSTER shuts the cluster down after a failed step
+          - Every failed step shuts the cluster down
+          - CONTINUE shuts the cluster down once the last step ends
+        reasonAnswer: 0
+        reasonFeedback:
+          1: CONTINUE and CANCEL_AND_WAIT keep the cluster.
+          2: CONTINUE just runs the next step; the cluster then waits.
+        shuffle: false
+        explanation: 'The cluster ends in {=clusterState}.'
+    hints: ['Steps run in order; ActionOnFailure decides what happens to the later ones.']
+    explanation: '{=completed} completed, {=cancelled} cancelled, cluster {=clusterState}.'
